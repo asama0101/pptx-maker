@@ -63,7 +63,7 @@
 - 検証は `ruff`・`pytest`（設定は `pyproject.toml`）。実行は `docs/development.md` の「テスト」の手順で、リポジトリのルートから行う。ブラウザを使うテストは `slow` マークで、`-m "not slow"` で除ける。
 - 完了の条件は、`ruff check .`・`ruff format --check .`・`pytest`（slow を含む）がすべて通ること。
 - 文書の規則は、`~/.claude/reference/plugin-rules.md`（B5・B6・B7）に従う。B7: 文言を固定するテストは、検査を残して見る場所だけを移す。検査を緩めたら、その検査と理由を PR に挙げる。
-- 新しい文書に、旧名（`.` なしの `pptx-maker-source`）と `Artifact`・`capabilities` の語を書かない（`tests/test_docs.py` が検査する）。
+- 新しい文書に、旧名（元データのフォルダ名から先頭の `.` を除いたもの）と `Artifact`・`capabilities` の語を書かない（`tests/test_docs.py` が検査する）。
 - `tests/test_plugin_dist.py::test_MCP_を同梱していない` が、`.mcp.json` の同梱を禁じている。Playwright MCP は、利用者が自分で登録する（項目 4）。
 
 ## 項目 1: create の SKILL.md を 6,000 字以内にする
