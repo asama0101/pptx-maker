@@ -115,12 +115,14 @@ details.rv-prules summary { cursor:pointer; } details.rv-prules table { margin-t
 details.rv-prules .rvbtn { padding:2px 10px; font-size:12px; white-space:nowrap; }
 details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ルール・判定者・対象・結果は折り返さない */
 .rv-st-done { color:var(--rv-ok); } .rv-st-undone { color:var(--rv-warn); } .rv-st-pending { color:var(--rv-mut); }
-.rv-human { border:1px solid var(--rv-line); border-radius:8px; padding:8px 12px; display:grid; gap:4px; font-size:13px; }
-.rv-human b { font-size:13px; }
-label.rv-hc { display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
-label.rv-hc input { margin-top:4px; }
+.rv-deck { flex-basis:100%; border:1px solid var(--rv-line); border-radius:8px; padding:6px 12px; display:grid; gap:6px; font-size:13px; background:var(--rv-surface); }
+.rv-deck-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.rv-deck-row b { font-size:13px; }
+.rv-deck-btn[aria-pressed="true"] { border-color:var(--rv-ok); color:var(--rv-ok); font-weight:700; }
+.rv-deck-hint { color:var(--rv-mut); }
+.rv-deck-confirm { border-left:3px solid var(--rv-warn); padding:2px 10px; display:grid; gap:6px; }
+.rv-deck-confirm .rvrow { display:flex; gap:8px; }
 .rv-hwarn { font-size:13px; color:var(--rv-warn); border-left:3px solid var(--rv-warn); padding:2px 10px; }
-.rv-hdone { font-size:13px; color:var(--rv-ok); }
 .rv-rubric { white-space:pre-wrap; margin:2px 0; }
 .rv-color { flex-basis:100%; display:flex; align-items:center; gap:10px; min-width:0; }
 .rv-color-label { font-size:13px; font-weight:700; white-space:nowrap; }
@@ -148,6 +150,7 @@ label.rv-hc input { margin-top:4px; }
       <button class="rv-tab" type="button" role="tab" id="rv-tab-vert" data-tab="vert">縦読み</button>
     </nav>
     <div class="rv-color" id="rv-color-panel"></div>
+    <div class="rv-deck" id="rv-deck" hidden></div>
   </header>
   <div class="rvintro" id="rv-intro">
     <p>各ページで案を選び、直したい点があればコメント欄に書き、よければ「承認」を押してください。</p>
@@ -502,7 +505,10 @@ function bulkApprove() {  // 案を選んであり、コメントが空で、人
   $("rv-bulk-msg").textContent = "承認 " + done.length + " 件" + (parts.length ? "。承認しなかったページ: " + parts.join("、") : "。");
 }
 function unchecked(nn) { return BODY[nn] ? HUM.filter(function (x) { return !S[nn].checks[x.rule]; }) : []; }
-function humanLeft() { return order.reduce(function (a, n) { return a + unchecked(n).length; }, 0); }
+// 人の確認は資料全体で 1 回。本文の全ページが全項目を持つときだけ「確認済み」（欄の状態は、専用の記録を持たず、ここで決める）
+function bodyPages() { return order.filter(function (n) { return BODY[n]; }); }
+function deckLeft() { var bp = bodyPages(); return HUM.filter(function (x) { return bp.some(function (n) { return !S[n].checks[x.rule]; }); }); }
+function humanLeft() { return bodyPages().length ? deckLeft().length : 0; }
 var nav = $("nav"), main = $("pages");
 syncs.push(function () {
   var ok = order.filter(function (n) { return S[n].status === "approved"; }).length, t = $("ptxt"), hl = humanLeft();
@@ -539,12 +545,11 @@ order.forEach(function (nn) {
   ta.addEventListener("input", function () { S[nn].comment = ta.value; touch(nn); refresh(); });
   ok.addEventListener("click", function () { approveOne(nn); $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });  // 未確認の項目があっても承認は止めない（警告だけ）
   undo.addEventListener("click", function () { S[nn].status = "saved"; WARN[nn] = false; $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
-  var human = BODY[nn] && HUM.length ? humanBox(nn) : null;
-  var hwarn = h("div", {class: "rv-hwarn", role: "alert"}), hdone = h("div", {class: "rv-hdone"});
+  var hwarn = h("div", {class: "rv-hwarn", role: "alert"});
   var sec = h("section", {class: "rvpg", id: "pg-" + nn}, [
     h("h2", {}, [h("span", {text: "スライド " + nn + (title ? "　" + title : "")}), bd]),
     big, thumbs, RV && RV.pages[nn] ? prules(nn, ta) : null,
-    h("div", {class: "rvctl"}, [ta, human, h("div", {class: "rvrow"}, [ok, undo, eb, er]), en, hwarn, hdone, note])
+    h("div", {class: "rvctl"}, [ta, h("div", {class: "rvrow"}, [ok, undo, eb, er]), en, hwarn, note])
   ]);
   main.appendChild(sec);
   big.appendChild(frame(nn, shown(nn)));
@@ -558,30 +563,54 @@ order.forEach(function (nn) {
     undo.hidden = !appr;
     er.hidden = !editing(nn);
     eb.textContent = editing(nn) ? "編集を終える" : "編集";
-    var left = unchecked(nn);
+    var left = BODY[nn] ? deckLeft() : [];
     hwarn.hidden = !(WARN[nn] && appr && left.length);
-    hwarn.textContent = hwarn.hidden ? "" : "未確認の項目があります: " + left.map(function (x) { return x.rule + " " + x.name; }).join("、") + "。確認してから承認してください";
-    hdone.hidden = !(appr && human);
-    hdone.textContent = hdone.hidden ? "" : "確認済み " + (HUM.length - left.length) + "/" + HUM.length;
+    hwarn.textContent = hwarn.hidden ? "" : "資料全体の確認が未了: " + left.map(function (x) { return x.rule + " " + x.name; }).join("、") + "。上の帯の「資料全体の確認」で確認してください";
     note.textContent = appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : cm ? "コメントがあるうちは承認できません。Claude に直してもらってから承認してください。" : "直したい点があればコメント欄へ。よければ「承認」。";
   });
 });
 
-// 人が確認する項目: チェックは S[nn].checks に持ち、localStorage と「Claude に渡す」の JSON に入る
-function humanBox(nn) {
-  var box = h("div", {class: "rv-human"}, [h("b", {text: "人が確認する項目（承認の前に確認してください）"})]);
-  HUM.forEach(function (x) {
-    var cb = h("input", {type: "checkbox"});
-    cb.checked = !!S[nn].checks[x.rule];
-    cb.addEventListener("change", function () {
-      if (cb.checked) S[nn].checks[x.rule] = true; else delete S[nn].checks[x.rule];
-      S[nn].checks = cleanChecks(S[nn].checks);
-      refresh();
+// 人が確認する項目: 資料全体で 1 回。「確認済みにする」で、本文の全ページの S[nn].checks に全項目を書く
+// （保存先と「Claude に渡す」の JSON の形は、ページごとの確認のときと同じ）。全ページで案を選ぶまで押せない
+function buildDeck() {
+  var box = $("rv-deck"), bp = bodyPages(), asking = false;
+  if (!RV || !HUM.length || !bp.length) return;  // 原稿がない・本文のページがないときは出さない
+  var list = HUM.map(function (x) { return x.rule + " " + x.name; }).join("、");
+  var btn = h("button", {class: "rvbtn rv-deck-btn", type: "button", id: "rv-deck-btn", "aria-pressed": "false"});
+  var hint = h("span", {class: "rv-deck-hint"});
+  var okb = h("button", {class: "rvbtn pri", type: "button", id: "rv-deck-ok", text: "確認済みにする"});
+  var cancel = h("button", {class: "rvbtn", type: "button", id: "rv-deck-cancel", text: "やめる"});
+  var msg = h("p", {id: "rv-deck-msg"});
+  var conf = h("div", {class: "rv-deck-confirm", id: "rv-deck-confirm"}, [msg, h("div", {class: "rvrow"}, [okb, cancel])]);
+  box.appendChild(h("div", {class: "rv-deck-row"}, [h("b", {text: "資料全体の確認"}), btn, hint]));
+  box.appendChild(conf);
+  function setAll(on) {
+    bp.forEach(function (n) {
+      var c = {};
+      if (on) HUM.forEach(function (x) { c[x.rule] = true; });
+      S[n].checks = cleanChecks(c);
     });
-    box.appendChild(h("label", {class: "rv-hc", "data-rule": x.rule}, [cb, h("span", {text: x.rule + " " + x.name + "　" + x.question})]));
+    asking = false;
+    refresh();
+  }
+  btn.addEventListener("click", function () {
+    if (!deckLeft().length) { setAll(false); return; }  // 外す操作は、確認文なしで 1 回
+    asking = true;
+    refresh();
   });
-  return box;
+  okb.addEventListener("click", function () { setAll(true); });
+  cancel.addEventListener("click", function () { asking = false; refresh(); });
+  syncs.push(function () {
+    var done = !deckLeft().length, picked = bp.every(function (n) { return S[n].pick; });
+    btn.setAttribute("aria-pressed", String(done));
+    btn.textContent = done ? "☑ 確認済み（外す）" : "☐ " + list + " を確認する";
+    btn.disabled = !done && !picked;  // M1: 全ページで案を選ぶまで押せない。外す操作は常にできる
+    hint.textContent = !done && !picked ? "全ページで案を選ぶと確認できます" : "";
+    msg.textContent = "本文 " + bp.length + " ページすべてで、" + list + "（と、利用者が足した人のルール）を確認しましたか。確認済みにすると、全ページに確認済みの印が付き、「選択済みを一括承認」で承認できます。";
+    conf.hidden = done || !asking || btn.disabled;
+  });
 }
+buildDeck();
 function badges(nn, k) {
   var m = RV.meta[nn][k], c = cnt(pageRules(nn, k));
   var t = ["主役 " + m.kind, "強調 " + m.emph, "文字 " + m.chars + "字"];
@@ -621,6 +650,7 @@ function goTab(name) {
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
   $("rv-color-panel").hidden = name !== "pick";
+  $("rv-deck").hidden = name !== "pick" || !$("rv-deck").firstChild;  // 資料全体の確認欄（本文のページがなければ空）
   if (name === "rules") renderRules();
   if (name === "vert") renderVert();
 }
