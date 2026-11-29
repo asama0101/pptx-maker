@@ -603,7 +603,7 @@ function buildDeck() {
   syncs.push(function () {
     var done = !deckLeft().length, picked = bp.every(function (n) { return S[n].pick; });
     btn.setAttribute("aria-pressed", String(done));
-    btn.textContent = done ? "☑ 確認済み（外す）" : "☐ " + list + " を確認する";
+    btn.textContent = done ? "☑ 確認済み（外す）" : "☐ " + HUM.map(function (x) { return x.rule; }).join("・") + " を確認する";
     btn.disabled = !done && !picked;  // M1: 全ページで案を選ぶまで押せない。外す操作は常にできる
     hint.textContent = !done && !picked ? "全ページで案を選ぶと確認できます" : "";
     msg.textContent = "本文 " + bp.length + " ページすべてで、" + list + "（と、利用者が足した人のルール）を確認しましたか。確認済みにすると、全ページに確認済みの印が付き、「選択済みを一括承認」で承認できます。";
@@ -681,7 +681,7 @@ function renderRules() {
   var c = cnt(all);
   var detail = h("div", {class: "rv-detail", id: "rv-detail"}, [h("p", {text: "ルールの行をクリックすると、説明が出ます。セルをクリックすると、そのページへ移ります。"})]);
   var legend = h("div", {class: "rv-legend", id: "rv-legend"}, [
-    h("div", {}, [h("b", {text: "凡例　"}), document.createTextNode("OK＝指摘なし　NG＝必須の自動検査の指摘　注意＝推奨・要確認の指摘　確認済み／未確認＝人が質問に答えて確認する項目（各ページのチェック）　build時＝PPTX を作るとき（build）に自動検査　・＝そのページ・案には当たらない")]),
+    h("div", {}, [h("b", {text: "凡例　"}), document.createTextNode("OK＝指摘なし　NG＝必須の自動検査の指摘　注意＝推奨・要確認の指摘　確認済み／未確認＝人が質問に答えて確認する項目（資料全体の確認）　build時＝PPTX を作るとき（build）に自動検査　・＝そのページ・案には当たらない")]),
     h("div", {}, [document.createTextNode("AI＝Claude が採点表で判定（誤りうる）　AI判定待ち＝Claude がまだ判定していない（記録がない。案を直して判定を消したときも、この表示になる。判定は rule-review-import で記録する）")]),
     h("div", {}, [h("b", {text: "いまの指摘　"}), document.createTextNode("NG " + c.ng + " 件／注意 " + c.warn + " 件／AI 判定待ち " + c.pending + " 件（案は、各ページで選んでいる案。選んでいなければ先頭の案。AI 判定待ちは NG・注意に数えない）")])
   ]);
