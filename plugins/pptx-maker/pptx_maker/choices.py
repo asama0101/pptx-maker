@@ -187,14 +187,19 @@ def _stale_fr(fr: object, frags: dict[str, str], pick: str | None) -> str | None
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
+def _copied_json(text: str) -> object:
+    """コピーされた文章（前後の説明や ``` は無視する）の JSON。読めなければ None。"""
+    a = text.find(_MARK)
+    try:
+        return json.JSONDecoder().raw_decode(text[a:])[0] if a >= 0 else None
+    except ValueError:
+        return None
+
+
 def color_of(text: str) -> dict | None:
     """コピーされた JSON の `color`（案の選択ページで配色セットを変えたとき）。なければ None。
     `{"name", "accent", "emphasis"}`（色は #RRGGBB）。不正なら ValueError（選択を書く前に確かめる）。"""
-    a = text.find(_MARK)
-    try:
-        data, _ = json.JSONDecoder().raw_decode(text[a:]) if a >= 0 else (None, 0)
-    except ValueError:
-        return None
+    data = _copied_json(text)
     color = data.get("color") if isinstance(data, dict) else None
     if color is None:
         return None
@@ -208,6 +213,21 @@ def color_of(text: str) -> dict | None:
         "accent": color["accent"].upper(),
         "emphasis": color["emphasis"].upper(),
     }
+
+
+def outdir_of(text: str) -> str | None:
+    """コピーされた JSON の `outdir`（案の選択ページで保存先を変えたとき）。なければ None。
+    使えるフォルダか調べ、絶対パスの文字列を返す。不正なら ValueError（選択を書く前に確かめる）。"""
+    data = _copied_json(text)
+    value = data.get("outdir") if isinstance(data, dict) else None
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("outdir は、保存先のパスの文字列にしてください")
+    try:
+        return str(paths.check_out_dir(value))
+    except ValueError as e:
+        raise ValueError(f"保存先（outdir）が使えません: {e}") from None
 
 
 def _write(base: Path, nn: str, d: dict) -> None:

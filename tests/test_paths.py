@@ -141,3 +141,69 @@ def test_同じ出力先で別の成果物名を_init_しても前の作業フ�
     initdir.init(second)
     assert (first / "design.md").read_bytes() == before
     assert sorted(p.name for p in (out / ".pptx-maker-source").iterdir()) == ["a", "b"]
+
+
+# --- 保存先（出力先）の検査 ---
+
+
+def test_check_out_dir_は存在して書けるフォルダを絶対パスで返す(tmp_path):
+    assert paths.check_out_dir(str(tmp_path)) == tmp_path.resolve()
+    assert paths.check_out_dir(f"  {tmp_path}  ") == tmp_path.resolve()  # 前後の空白は除く
+
+
+def test_check_out_dir_は検査用のファイルを残さない(tmp_path):
+    paths.check_out_dir(str(tmp_path))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("", "空です"),
+        ("   ", "空です"),
+        (r"\\nas\share\out", "UNC"),
+        ("//nas/share/out", "UNC"),
+        (r"out\deck", "絶対パス"),
+        ("deck", "絶対パス"),
+        (r"\Users\x", "絶対パス"),
+    ],
+)
+def test_check_out_dir_は空_UNC_相対パスを理由つきで断る(value, reason):
+    with pytest.raises(ValueError, match=reason):
+        paths.check_out_dir(value)
+
+
+def test_check_out_dir_は存在しないフォルダとファイルを断り_フォルダは作らない(tmp_path):
+    missing = tmp_path / "nothing" / "here"
+    with pytest.raises(ValueError, match="存在しません"):
+        paths.check_out_dir(str(missing))
+    assert not missing.exists()
+    f = tmp_path / "a.txt"
+    f.write_text("x", encoding="utf-8")
+    with pytest.raises(ValueError, match="フォルダではありません"):
+        paths.check_out_dir(str(f))
+
+
+def test_check_out_dir_はプラグインのフォルダの中を断る():
+    with pytest.raises(ValueError, match="プラグイン"):
+        paths.check_out_dir(str(paths.SKILL_DIR))
+    with pytest.raises(ValueError, match="プラグイン"):
+        paths.check_out_dir(str(paths.ASSETS))
+
+
+def test_check_out_dir_は元データのフォルダの中を断る(tmp_path):
+    inner = tmp_path / paths.SOURCE_PARENT / "deck"
+    inner.mkdir(parents=True)
+    for target in (tmp_path / paths.SOURCE_PARENT, inner):
+        with pytest.raises(ValueError, match=r"\.pptx-maker-source"):
+            paths.check_out_dir(str(target))
+
+
+def test_check_out_dir_は書き込めないフォルダを断る(tmp_path, monkeypatch):
+    def deny(*args, **kwargs):
+        raise PermissionError("denied")
+
+    with monkeypatch.context() as m:  # OS がファイルの作成を断る状況（外部の振る舞い）だけを作る
+        m.setattr(paths.os, "open", deny)
+        with pytest.raises(ValueError, match="書き込めません"):
+            paths.check_out_dir(str(tmp_path))

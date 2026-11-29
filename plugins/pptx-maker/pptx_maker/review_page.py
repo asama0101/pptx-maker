@@ -32,7 +32,7 @@ _MIME = {
 _IMG_TAG = re.compile(r"<(img|image)\b(?:[^>\x22']|\x22[^\x22]*\x22|'[^']*')*>", re.IGNORECASE)
 _DATA_URI = re.compile(r"data:[\w.+/-]+;base64,[A-Za-z0-9+/=]+")
 _VARIANT = re.compile(r"\bdata-variant\s*=\s*\x22([^\x22]*)\x22")
-_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP)__")
+_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP|OUTDIR)__")
 # shadow root には body がないので、スライドの文字の書体と色は :host から継承させる
 _HOST_CSS = (
     ":host{font-family:'BIZ UDPGothic','BIZ UDPゴシック','BIZ UDGothic','Yu Gothic','Meiryo',sans-serif;"
@@ -69,6 +69,12 @@ section.rvpg { background:var(--rv-surface); border:1px solid var(--rv-line); bo
 section.rvpg h2 { margin:0; font-size:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .rvbd { font-size:12px; padding:1px 10px; border-radius:11px; border:1px solid var(--rv-line); color:var(--rv-mut); white-space:nowrap; font-weight:400; }
 .rvbd.ok { color:var(--rv-ok); border-color:var(--rv-ok); } .rvbd.sel { color:var(--rv-sel); border-color:var(--rv-sel); }
+.rv-out { flex-basis:100%; display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; font-size:13px; }
+.rv-out[hidden] { display:none; }
+.rv-out input { flex:1 1 360px; min-width:0; font:inherit; padding:5px 8px; border:1px solid var(--rv-line); border-radius:6px; background:var(--rv-surface); color:var(--rv-fg); }
+.rv-out p { flex-basis:100%; margin:0; }
+.rv-out-err { color:var(--rv-ng); font-weight:700; }
+.rv-out-err:empty { display:none; }
 .rv-attn-badge { display:inline-block; font-size:12px; font-weight:700; line-height:1.5; padding:0 9px; border-radius:11px; background:var(--rv-attn); color:var(--rv-attn-on); white-space:nowrap; }
 .rv-attn-badge:empty { display:none; }
 .rvA nav a.rv-attn { background:var(--rv-attn-bg); }
@@ -150,6 +156,13 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
       <button class="rv-tab" type="button" role="tab" id="rv-tab-vert" data-tab="vert">縦読み</button>
     </nav>
     <div class="rv-color" id="rv-color-panel"></div>
+    <div class="rv-out" id="rv-out">
+      <label for="rv-out-input"><b>保存先</b></label>
+      <input type="text" id="rv-out-input" spellcheck="false" autocomplete="off" aria-describedby="rv-out-note rv-out-err">
+      <button class="rvbtn" type="button" id="rv-out-pick">フォルダを選ぶ</button>
+      <p class="rv-apnote" id="rv-out-note">PPTX と元データ（.pptx-maker-source）が、ここに入ります。PPTX を作ったあとに移します</p>
+      <p class="rv-out-err" id="rv-out-err" role="alert"></p>
+    </div>
   </header>
   <div class="rvintro" id="rv-intro">
     <p>各ページで案を選び、直したい点があればコメント欄に書き、よければ「承認」を押してください。</p>
@@ -168,6 +181,7 @@ var BASE = __BASE__;
 var INIT = __STATE__;
 var FR = __FR__;  // 各スライド・各案の断片の指紋（choices.fragment_hash）。承認が、見た断片に結びつくように、承認に持たせる
 var STAMP = "__STAMP__";
+var OUTDIR = __OUTDIR__;  // 今の保存先（template.json の out_dir。なければ今までの出力先）
 (function () {
 var PAGES = JSON.parse(document.getElementById("data").textContent);
 var FRAMES = [], P = {}, S = {}, order = [], syncs = [], pending = [], SHADOWS = [];
@@ -627,6 +641,7 @@ function goTab(name) {
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
   $("rv-color-panel").hidden = name !== "pick";
+  $("rv-out").hidden = name !== "pick";
   if (name === "rules") renderRules();
   if (name === "vert") renderVert();
 }
@@ -783,10 +798,40 @@ function payload() {
   });
   var out = {"pptx-maker-review": 1, base: STAMP, check: fnv(JSON.stringify(pages)), pages: pages};
   if (!sameColor(COLOR, CD.current)) out.color = {name: COLOR.name, accent: COLOR.accent, emphasis: COLOR.emphasis};  // 設計図の色と違うときだけ
+  if (OUT.value.trim() !== OUT.base) out.outdir = OUT.value.trim();  // 今の保存先と違うときだけ
   return JSON.stringify(out);
 }
+// --- 保存先（PPTX と元データを置くフォルダ）。変えたときだけ「Claude に渡す」の JSON の outdir になる ---
+// 最終の検査は取り込み側（choices-import）。ここでは、入力の形（空・UNC・相対パス）だけをその場で教える
+var OUT = {base: OUTDIR, value: OUTDIR, key: "pptx-maker-outdir:" + STAMP}, BS = String.fromCharCode(92);
+var outIn = $("rv-out-input"), outErr = $("rv-out-err");
+try { var ov0 = localStorage.getItem(OUT.key); if (typeof ov0 === "string" && ov0) OUT.value = ov0; } catch (e) {}
+function outProblem(v) {
+  v = v.trim();
+  if (!v) return "保存先が空です";
+  if (v.slice(0, 2) === BS + BS || v.slice(0, 2) === "//") return "UNC（ネットワーク共有）は使えません。ローカルのドライブのフォルダを指定してください";
+  if (!(/^[A-Za-z]:/.test(v) && (v.charAt(2) === BS || v.charAt(2) === "/"))) return "保存先は、ドライブ文字から始まる絶対パスで指定してください";
+  return "";
+}
+function showOut() { var m = outProblem(outIn.value); outErr.textContent = m; return m; }
+function setOut(v) {
+  outIn.value = v; OUT.value = v;
+  try { localStorage.setItem(OUT.key, v); } catch (e) {}
+  showOut();
+}
+outIn.value = OUT.value; showOut();
+outIn.addEventListener("input", function () { setOut(outIn.value); });
+window.__setOutdir = function (v) { setOut(String(v)); };  // Claude が、フォルダ選択ダイアログで選ばれたパスを入れる
+$("rv-out-pick").addEventListener("click", function () {
+  if (!window.__claudeDriven) { outErr.textContent = "「フォルダを選ぶ」は、Claude が開いたページでだけ使えます。パスを入力してください"; return; }
+  outErr.textContent = "";
+  window.__pickdir = Date.now();  // Claude が待ちの関数で受け取り、ダイアログを開く
+  $("st").textContent = "Claude がフォルダ選択ダイアログを開きます。選ぶと、保存先の欄に入ります。";
+});
 $("rv-bulk").addEventListener("click", bulkApprove);
 $("share").addEventListener("click", async function () {
+  var bad = showOut();
+  if (bad) { $("st").textContent = "保存先を直してください: " + bad; outIn.focus(); return; }  // 黙って捨てない
   var t = payload(), box = $("out"), st = $("st");
   box.value = t;
   window.__handoff = t;  // Claude が Playwright で読む渡し先（コピーの成否に依存させない）
@@ -927,6 +972,15 @@ def _embedded_state(work: Path, cands: dict[str, dict[str, str]]) -> dict[str, d
     return state
 
 
+def _current_outdir(work: Path) -> str:
+    """今の保存先。template.json の out_dir（案の選択ページで指定したもの）。なければ、今までの出力先（元データの 2 つ上）。"""
+    try:
+        out_dir = paths.read_cfg(work).get("out_dir")
+    except (OSError, ValueError):
+        out_dir = None
+    return str(out_dir or paths.deck_dir(Path(work).resolve()))
+
+
 def build(work: Path, measure: bool = True, notes: list[str] | None = None) -> Path:
     """`<work>/review.html` を書いて、そのパスを返す。案・派生ファイルが足りなければ ValueError。
     measure=True なら、案を測って R20・R23・R26 の結果を載せる（測れなければ build のままにして、理由を notes に足す）。"""
@@ -966,6 +1020,7 @@ def build(work: Path, measure: bool = True, notes: list[str] | None = None) -> P
             )
         ),
         "STAMP": choices.stamp(work),
+        "OUTDIR": _script_safe(json.dumps(_current_outdir(work), ensure_ascii=False)),
     }
     # 1 回で置き換える（断片や CSS の中の __BASE__ などを、もう一度置き換えない）
     html = paths.CSP_REVIEW + _PLACEHOLDER.sub(lambda m: subs[m.group(1)], _PAGE)

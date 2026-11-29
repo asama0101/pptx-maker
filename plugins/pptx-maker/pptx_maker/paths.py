@@ -148,6 +148,38 @@ def resolve_work(arg: str | Path) -> Path:
     return work
 
 
+_DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")
+
+
+def check_out_dir(value: str | Path) -> Path:
+    """保存先（出力先）として使えるフォルダか調べ、絶対パスで返す。使えなければ、理由つきで ValueError。
+    PPTX と元データ（.pptx-maker-source）を置く場所なので、UNC（測定が止まる）・相対パス・存在しないフォルダ
+    （作らない）・書けないフォルダ・プラグインの中・元データの中は断る。"""
+    text = str(value).strip()
+    if not text:
+        raise ValueError("保存先が空です")
+    if text.startswith(("\\\\", "//")):
+        raise ValueError(f"UNC（ネットワーク共有）は使えません。ローカルのドライブのフォルダを指定してください: {text}")
+    if not _DRIVE_PATH.match(text):
+        raise ValueError(f"保存先は、ドライブ文字から始まる絶対パスで指定してください: {text}")
+    path = Path(text).resolve()
+    if not path.exists():
+        raise ValueError(f"保存先のフォルダが存在しません（フォルダは作りません）: {path}")
+    if not path.is_dir():
+        raise ValueError(f"保存先がフォルダではありません: {path}")
+    if path == SKILL_DIR or SKILL_DIR in path.parents:
+        raise ValueError(f"プラグインのフォルダの中は指定できません（読み取り専用です）: {path}")
+    if SOURCE_PARENT in path.parts:
+        raise ValueError(f"元データのフォルダ（{SOURCE_PARENT}）の中は指定できません: {path}")
+    try:
+        fd, probe = make_tmp(path, ".pptx-maker-probe-")
+        os.close(fd)
+        Path(probe).unlink()
+    except OSError as e:
+        raise ValueError(f"保存先に書き込めません（{e}）: {path}") from None
+    return path
+
+
 def deck_dir(work: Path) -> Path:
     """出力先（PPTX・HTML を置く、.pptx-maker-source の親）。"""
     return Path(work).parent.parent

@@ -64,6 +64,8 @@ _SUBCOMMANDS = {
         "check *",
         "build *",
         "clean *",
+        "pick-dir *",
+        "relocate *",  # relocate-overwrite は事前承認に入れない（置き換えるので、承認を得たあとだけ）
     ],
     "doctor": ["doctor"],
     "template": [

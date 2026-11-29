@@ -67,6 +67,8 @@ LibreOffice は使わない。Playwright MCP は、案の選択ページを開�
 | `check <final.html>` | 体裁を検査する |
 | `build <元データ> [--footer …] [--out …]` | PPTX を書き出す。出力先に同名の PPTX があれば終了コード 4。上書きは同じ引数の `build-overwrite`。検査エラーは終了コード 1、入力の不備は 2 |
 | `clean <元データ>` | 一時フォルダの確認用の画像を消す |
+| `relocate <元データ>` | 元データを、保存先（`template.json` の `out_dir`。案の選択ページで指定）の下の `.pptx-maker-source/<名>` へ移す。`clean` のあとに行う。保存先がない・同じ場所なら何もしない（`{"moved": false}`）。移し先があれば終了コード 4、上書きは `relocate-overwrite`。コピーに失敗したら元を残して終了コード 1 |
+| `pick-dir [--initial …]` | フォルダ選択ダイアログ（PowerShell）を開き、選ばれたパスを `{"path": …}` で出す（キャンセルは null）。案の選択ページの「フォルダを選ぶ」を受けた Claude が使う |
 
 ## 自動検査
 
