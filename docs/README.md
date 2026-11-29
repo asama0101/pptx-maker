@@ -4,3 +4,4 @@
 | 文書 | 内容 |
 |---|---|
 | spec/audit-fixes.md | 点検（2026-11-29）で出た 5 項目のうち、直す 2 項目（CI の slow テスト、final.html の改行）と見送る 3 項目 |
+| spec/review-page-approval-and-output.md | 案の選択ページの改修（資料全体の確認の廃止・注意の強調・保存先の指定） |
