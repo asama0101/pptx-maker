@@ -44,9 +44,9 @@ _PAGE = """<title>スライド案の選択</title>
 <style>
 __THEME__
 /* 以下はこのページの枠。変数は --rv- を付け、テーマ側（--bg・--line など）と混ぜない */
-:root { --rv-bg:#f2f4f7; --rv-surface:#fff; --rv-fg:#17202b; --rv-mut:#566272; --rv-line:#d8dde4; --rv-acc:#1f3a5f; --rv-acc-ink:#fff; --rv-ok:#18743f; --rv-sel:#a8510a; --rv-soft:#e7ecf3; --rv-ng:#b3261e; --rv-warn:#8a5a00; color-scheme:light; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rv-bg:#0f141a; --rv-surface:#171e27; --rv-fg:#e8edf3; --rv-mut:#9aa7b6; --rv-line:#2a3441; --rv-acc:#8fb2e0; --rv-acc-ink:#0d1722; --rv-ok:#5fd09a; --rv-sel:#f0a85a; --rv-soft:#1f2a38; --rv-ng:#ff8a80; --rv-warn:#f0c060; color-scheme:dark; } }
-:root[data-theme="dark"] { --rv-bg:#0f141a; --rv-surface:#171e27; --rv-fg:#e8edf3; --rv-mut:#9aa7b6; --rv-line:#2a3441; --rv-acc:#8fb2e0; --rv-acc-ink:#0d1722; --rv-ok:#5fd09a; --rv-sel:#f0a85a; --rv-soft:#1f2a38; --rv-ng:#ff8a80; --rv-warn:#f0c060; color-scheme:dark; }
+:root { --rv-attn:#9a5b00; --rv-attn-on:#fff; --rv-attn-bg:#fdf1dc; --rv-bg:#f2f4f7; --rv-surface:#fff; --rv-fg:#17202b; --rv-mut:#566272; --rv-line:#d8dde4; --rv-acc:#1f3a5f; --rv-acc-ink:#fff; --rv-ok:#18743f; --rv-sel:#a8510a; --rv-soft:#e7ecf3; --rv-ng:#b3261e; --rv-warn:#8a5a00; color-scheme:light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rv-attn:#f0b45c; --rv-attn-on:#1b1200; --rv-attn-bg:#3a2a0c; --rv-bg:#0f141a; --rv-surface:#171e27; --rv-fg:#e8edf3; --rv-mut:#9aa7b6; --rv-line:#2a3441; --rv-acc:#8fb2e0; --rv-acc-ink:#0d1722; --rv-ok:#5fd09a; --rv-sel:#f0a85a; --rv-soft:#1f2a38; --rv-ng:#ff8a80; --rv-warn:#f0c060; color-scheme:dark; } }
+:root[data-theme="dark"] { --rv-attn:#f0b45c; --rv-attn-on:#1b1200; --rv-attn-bg:#3a2a0c; --rv-bg:#0f141a; --rv-surface:#171e27; --rv-fg:#e8edf3; --rv-mut:#9aa7b6; --rv-line:#2a3441; --rv-acc:#8fb2e0; --rv-acc-ink:#0d1722; --rv-ok:#5fd09a; --rv-sel:#f0a85a; --rv-soft:#1f2a38; --rv-ng:#ff8a80; --rv-warn:#f0c060; color-scheme:dark; }
 body { margin:0; background:var(--rv-bg); color:var(--rv-fg); font:15px/1.6 "BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-bottom:48px; }
 button { font:inherit; color:inherit; cursor:pointer; }
 #rv { max-width:1240px; margin:0 auto; }
@@ -69,6 +69,12 @@ section.rvpg { background:var(--rv-surface); border:1px solid var(--rv-line); bo
 section.rvpg h2 { margin:0; font-size:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .rvbd { font-size:12px; padding:1px 10px; border-radius:11px; border:1px solid var(--rv-line); color:var(--rv-mut); white-space:nowrap; font-weight:400; }
 .rvbd.ok { color:var(--rv-ok); border-color:var(--rv-ok); } .rvbd.sel { color:var(--rv-sel); border-color:var(--rv-sel); }
+.rv-attn-badge { display:inline-block; font-size:12px; font-weight:700; line-height:1.5; padding:0 9px; border-radius:11px; background:var(--rv-attn); color:var(--rv-attn-on); white-space:nowrap; }
+.rv-attn-badge:empty { display:none; }
+.rvA nav a.rv-attn { background:var(--rv-attn-bg); }
+.rvA nav a[hidden] { display:none; }
+.rvA nav .rv-attn-badge { grid-column:3; justify-self:start; }
+tr.rv-attn-row { background:var(--rv-attn-bg); }
 .rvdot { display:inline-block; width:10px; height:10px; border-radius:50%; border:2px solid var(--rv-mut); box-sizing:border-box; }
 .rvdot.ok { background:var(--rv-ok); border-color:var(--rv-ok); } .rvdot.sel { background:var(--rv-sel); border-color:var(--rv-sel); }
 .rvbig { max-width:980px; }
@@ -459,6 +465,15 @@ function pageRules(nn, k) {  // そのページ（ページ単位）と、案 k�
 }
 function cnt(list) { var c = {ok: 0, ng: 0, warn: 0, pending: 0}; list.forEach(function (x) { if (x.status in c) c[x.status]++; }); return c; }
 function ngwarn(c) { return (c.ng ? "NG " + c.ng : "") + (c.ng && c.warn ? "／" : "") + (c.warn ? "注意 " + c.warn : ""); }
+function attnOf(nn) {  // そのページの注意（NG と注意を合わせた件数。案のバッジと同じ数え方）。選んだ案の分。案が未選択なら、全案のうち最も多いもの
+  var none = {n: 0, text: ""}, best = none;
+  if (!RV || !RV.pages[nn]) return none;
+  (S[nn].pick ? [S[nn].pick] : P[nn].keys).forEach(function (k) {
+    var c = cnt(pageRules(nn, k)), n = c.ng + c.warn;
+    if (n > best.n) best = {n: n, text: "注意 " + n};
+  });
+  return best;
+}
 function stMark(st) { return h("span", {class: "rv-st rv-st-" + st, text: MARK[st]}); }
 function goPage(nn) {
   goTab("pick");
@@ -501,9 +516,10 @@ syncs.push(function () {
 });
 order.forEach(function (nn) {
   var p = P[nn], title = p.title || "";
-  var dot = h("i", {class: "rvdot"}), em = h("em");
-  nav.appendChild(h("a", {href: "#pg-" + nn}, [dot, h("b", {text: nn}), h("span", {text: title}), em]));
-  var bd = h("span", {class: "rvbd"}), big = h("div", {class: "rvbig"});
+  var dot = h("i", {class: "rvdot"}), em = h("em"), nb = h("strong", {class: "rv-attn-badge"});
+  var navA = h("a", {href: "#pg-" + nn}, [dot, h("b", {text: nn}), h("span", {text: title}), em, nb]);
+  nav.appendChild(navA);
+  var bd = h("span", {class: "rvbd"}), ab = h("strong", {class: "rv-attn-badge"}), big = h("div", {class: "rvbig"});
   var thumbs = null;
   if (p.keys.length > 1) {
     thumbs = h("div", {class: "rvthumbs"});
@@ -528,7 +544,7 @@ order.forEach(function (nn) {
   undo.addEventListener("click", function () { S[nn].status = "saved"; $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
   var apnote = h("div", {class: "rv-apnote", text: "承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします"});
   var sec = h("section", {class: "rvpg", id: "pg-" + nn}, [
-    h("h2", {}, [h("span", {text: "スライド " + nn + (title ? "　" + title : "")}), bd]),
+    h("h2", {}, [h("span", {text: "スライド " + nn + (title ? "　" + title : "")}), bd, ab]),
     big, thumbs, RV && RV.pages[nn] ? prules(nn, ta) : null,
     h("div", {class: "rvctl"}, [ta, h("div", {class: "rvrow"}, [ok, undo, eb, er]), apnote, en, note])
   ]);
@@ -537,6 +553,10 @@ order.forEach(function (nn) {
   syncs.push(function () {
     var i = info(nn), s = S[nn], appr = s.status === "approved", cm = !!s.comment.trim();
     dot.className = "rvdot " + i.c; em.textContent = i.t;
+    var at = attnOf(nn);  // 注意は、承認の状態の印とは別に出す（承認しても残る。承認は止めない）
+    navA.classList.toggle("rv-attn", at.n > 0);
+    navA.title = at.text;
+    nb.textContent = at.text; ab.textContent = at.text;
     bd.className = "rvbd " + i.c; bd.textContent = i.t;
     if (thumbs) [].forEach.call(thumbs.children, function (b) { b.classList.toggle("on", b.dataset.k === s.pick); });
     ok.disabled = appr || !s.pick || cm || hasEdits(nn);
@@ -548,6 +568,15 @@ order.forEach(function (nn) {
   });
 });
 
+// ページに属さないルール（資料全体）に注意があるときだけ、一覧の末尾に行を出す。押すとルール一覧（全体の列）へ移る
+if (RV) {
+  var dc = cnt(RV.deck);
+  if (dc.ng + dc.warn) {
+    var deckRow = h("a", {href: "#rv-rules", id: "rv-nav-deck", class: "rv-attn", title: "注意 " + (dc.ng + dc.warn)}, [h("i"), h("b"), h("span", {text: "資料全体"}), h("em", {text: "ルール一覧で確認"}), h("strong", {class: "rv-attn-badge", text: "注意 " + (dc.ng + dc.warn)})]);
+    deckRow.addEventListener("click", function (e) { e.preventDefault(); goTab("rules"); });
+    nav.appendChild(deckRow);
+  }
+}
 function badges(nn, k) {
   var m = RV.meta[nn][k], c = cnt(pageRules(nn, k));
   var t = ["主役 " + m.kind, "強調 " + m.emph, "文字 " + m.chars + "字"];
@@ -563,8 +592,9 @@ function prules(nn, ta) {
     var k = shown(nn);
     if (key === k) return;
     key = k;
-    var list = pageRules(nn, k), c = cnt(list);
+    var list = pageRules(nn, k), c = cnt(list), attn = c.ng + c.warn > 0, quiet = [];
     sum.textContent = "このページのルール" + (c.ng + c.warn ? "（" + ngwarn(c) + "）" : "") + (c.pending ? "　AI 判定待ち " + c.pending + " 件" : "");
+    el.open = attn;  // 注意があるページは、最初から開く
     body.textContent = "";
     list.forEach(function (x) {
       var r = RVR[x.rule], btn = null;
@@ -577,8 +607,18 @@ function prules(nn, ta) {
           ta.dispatchEvent(new Event("input"));
         });
       }
-      body.appendChild(h("tr", {"data-rule": x.rule}, [h("td", {text: x.rule + " " + r.name}), h("td", {text: x.by || r.kind}), h("td", {text: x.scope}), h("td", {}, [stMark(x.status)]), h("td", {text: (x.by === "AI" && x.status !== "pending" ? "AI 判定: " : "") + x.message}), h("td", {}, [btn])]));
+      var hot = x.status === "ng" || x.status === "warn";
+      var tr = h("tr", {"data-rule": x.rule, class: hot ? "rv-attn-row" : attn ? "rv-quiet" : ""}, [h("td", {text: x.rule + " " + r.name}), h("td", {text: x.by || r.kind}), h("td", {text: x.scope}), h("td", {}, [stMark(x.status)]), h("td", {text: (x.by === "AI" && x.status !== "pending" ? "AI 判定: " : "") + x.message}), h("td", {}, [btn])]);
+      if (attn && !hot) { tr.hidden = true; quiet.push(tr); }  // 注意のあるページは、注意の行だけを見せる
+      body.appendChild(tr);
     });
+    if (quiet.length) {
+      var more = h("button", {class: "rvlnk rv-quiet-toggle", type: "button"}), shown_ = false;
+      var paint_ = function () { quiet.forEach(function (t) { t.hidden = !shown_; }); more.textContent = shown_ ? "注意のないルールを閉じる" : "注意のないルール " + quiet.length + " 件を表示"; };
+      more.addEventListener("click", function () { shown_ = !shown_; paint_(); });
+      paint_();
+      body.appendChild(h("tr", {}, [h("td", {colspan: "6"}, [more])]));
+    }
   });
   return el;
 }

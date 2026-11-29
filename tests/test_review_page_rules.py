@@ -177,10 +177,9 @@ def test_badges_and_page_rules_fix_button_adds_comment_only(page):
     assert "グラフ" in badges
     assert "ルール" in badges
     box = page.locator("#pg-02 details.rv-prules")
-    assert box.get_attribute("open") is None
+    assert box.get_attribute("open") is not None  # 注意（NG・注意）があるページは、最初から開く
     assert "NG 1" in box.locator("summary").text_content()
     before = _share(page)
-    page.click("#pg-02 details.rv-prules summary")
     page.click("#pg-02 .rv-prules tr[data-rule='R12'] button")
     ta = page.input_value("#pg-02 textarea")
     assert ta.startswith("R12（現在位置の表示）: ")
