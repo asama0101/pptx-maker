@@ -13,7 +13,7 @@ pptx-maker（v0.4.0）の内部構造・コマンド・テストの説明。利�
 | 推奨 | BIZ UDPゴシック。未導入だと計測が代替フォントになり、PowerPoint と折り返しがずれることがある |
 | 最終確認 | Microsoft PowerPoint（確認用の画像は HTML の撮影で、PPTX の実描画ではない） |
 
-LibreOffice と Playwright MCP は使わない。依存のハッシュ固定は見送っている（Python と CPU の組み合わせが多く、更新の負担が大きいため）。`probe-cache.json`（置き場の下）には `schema_version` を入れている。
+LibreOffice は使わない。Playwright MCP は、案の選択ページを開いて渡された内容を読むために使う（任意。なければ貼り付けで進む）。依存のハッシュ固定は見送っている（Python と CPU の組み合わせが多く、更新の負担が大きいため）。`probe-cache.json`（置き場の下）には `schema_version` を入れている。
 
 ## 流れ
 

@@ -77,7 +77,10 @@ _SUBCOMMANDS = {
 # スキルごとに許す Read（プラグインの references・見本の読み取りだけ。`Read(*)` のような広い許可は書かない）
 _READS = {"create": ["references/*", "assets/*"]}
 # スキルごとに許す MCP ツール（案の選択ページを Playwright で開いて、渡された内容を読む 2 つだけ）
-_MCP = {"create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"]}
+_MCP = {
+    "create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"],
+    "doctor": ["mcp__playwright__browser_navigate"],  # file:// を開けるかの確認だけ
+}
 
 
 @pytest.mark.parametrize("name", SKILL_NAMES)
@@ -520,3 +523,42 @@ def test_create_は評価できる待ちの関数をそのまま書く():
     t = skill_text("create")
     for word in ("new Promise", "setTimeout", "100000", "window.__handoff"):
         assert word in t, word
+
+
+# --- 手順ごとの「目的:」（共通ルール B5）---
+_PURPOSE_SKILLS = ("doctor", "template", "rules")
+
+
+@pytest.mark.parametrize("name", _PURPOSE_SKILLS)
+def test_手順の見出しの直後に目的の行がある(name):
+    lines = skill_text(name).splitlines()
+    heads = [i for i, x in enumerate(lines) if re.match(r"### 手順\d+|## \d+\. ", x)]
+    assert heads, f"{name}: 手順の見出しがない"
+    bad = [lines[i] for i in heads if not lines[i + 1].startswith("目的:")]
+    assert bad == []
+
+
+def test_doctor_は_playwright_mcp_を_file_で開けるか確かめる():
+    t = skill_text("doctor")
+    for word in ("Playwright MCP", "browser_navigate", "file://", "[任意] Playwright MCP", "README の導入方法"):
+        assert word in t, word
+    # 出力の順: run.py doctor の行の後、バージョンの [情報] の行の前
+    assert t.index("### 手順1") < t.index("### 手順2: Playwright MCP") < t.index("### 手順3")
+
+
+def test_readme_は_playwright_mcp_の登録コマンドを_版を固定して書く():
+    t = read(REPO / "README.md")
+    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --allow-unrestricted-file-access" in t
+    assert "--output-dir" in t
+    assert "Node.js" in t
+
+
+def test_word_の入力は_docx_スキルで読むと書く():
+    assert "anthropic-skills:docx" in read(PKG / "references" / "design-script.md")
+    assert "anthropic-skills:docx" in read(REPO / "README.md")
+
+
+def test_機械のルールの無効化が表示にだけ効くと書く():
+    for t in (read(REPO / "README.md"), skill_text("rules")):
+        for word in ("lint-script", "build", "無効"):
+            assert word in t, word
