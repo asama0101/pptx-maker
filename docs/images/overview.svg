@@ -15,7 +15,7 @@
 <text x="400" y="72" text-anchor="middle" font-size="16" font-weight="700" fill="#1F3A5F">案を見比べて選ぶ</text>
 <rect x="310" y="90" width="180" height="56" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <text x="400" y="114" text-anchor="middle" font-size="13" fill="#222222">1 スライドに 2〜4 案</text>
-<text x="400" y="134" text-anchor="middle" font-size="13" fill="#222222">（デザイン方向ごとに 1 案）</text>
+<text x="400" y="134" text-anchor="middle" font-size="13" fill="#222222">（レイアウトの違う案）</text>
 <rect x="310" y="158" width="180" height="56" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <text x="400" y="182" text-anchor="middle" font-size="13" fill="#222222">案を選び、コメントで</text>
 <text x="400" y="202" text-anchor="middle" font-size="13" fill="#222222">直し、承認する</text>

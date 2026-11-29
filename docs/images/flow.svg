@@ -13,8 +13,8 @@
 <circle cx="322" cy="54" r="13" fill="#1F3A5F"/>
 <text x="322" y="59" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">2</text>
 <text x="344" y="59" font-size="15" font-weight="700" fill="#1F3A5F">設計図と原稿</text>
-<text x="314" y="86" font-size="13" fill="#222222">Claude が書く。デザイン</text>
-<text x="314" y="106" font-size="13" fill="#222222">方向はあなたが選ぶ</text>
+<text x="314" y="86" font-size="13" fill="#222222">Claude が書き、</text>
+<text x="314" y="106" font-size="13" fill="#222222">原稿を検査する</text>
 <rect x="580" y="30" width="200" height="110" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <circle cx="602" cy="54" r="13" fill="#1F3A5F"/>
 <text x="602" y="59" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">3</text>
@@ -26,7 +26,7 @@
 <text x="42" y="234" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">4</text>
 <text x="64" y="234" font-size="15" font-weight="700" fill="#1F3A5F">案を選ぶ</text>
 <text x="34" y="261" font-size="13" fill="#222222">あなたが案を選んで承認し、</text>
-<text x="34" y="281" font-size="13" fill="#222222">内容をチャットに貼る</text>
+<text x="34" y="281" font-size="13" fill="#222222">「Claude に渡す」を押す</text>
 <rect x="300" y="205" width="200" height="110" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <circle cx="322" cy="229" r="13" fill="#1F3A5F"/>
 <text x="322" y="234" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">6</text>
