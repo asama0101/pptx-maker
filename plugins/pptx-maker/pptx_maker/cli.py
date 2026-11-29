@@ -62,7 +62,7 @@ def doctor_lines() -> list[str]:
             "[任意] BIZ UDPゴシック: 未導入（計測は代替フォントで行うため、PowerPoint で折り返しがずれる場合がある）",
             "  → BIZ UDPゴシックを導入する（使わなくても動く）",
         ]
-    return lines + env.version_lines()
+    return lines + env.python_command_lines() + env.version_lines()
 
 
 def cmd_doctor(args) -> int:

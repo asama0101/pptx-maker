@@ -403,3 +403,38 @@ def test_doctor_は専用_venv_の置き場と実行中の_python_のパスを�
     assert lines[0] == "[OK] OS: Windows"
     font = [x for x in lines if "BIZ UDPゴシック" in x][0]
     assert font.startswith("[OK]" if cli._font_installed() else "[任意]")  # フォントがなければ任意の項目として出る
+
+
+# ---- doctor: PATH の python が動かない（Microsoft Store のスタブなど） ----
+
+
+def test_PATH_の_python_が動かないと_任意の項目と対処を出す(tmp_path, monkeypatch):
+    stub = tmp_path / "python.exe"
+    stub.write_text("not an executable", encoding="utf-8")  # 実行しようとすると OS が断る（スタブと同じ状況）
+    monkeypatch.setattr(env.shutil, "which", lambda name: str(stub) if name == "python" else None)
+    lines = env.python_command_lines()
+    assert lines[0].startswith("[任意] コマンドの python: 動きません")
+    assert str(stub) in lines[0]
+    assert any("py -3" in x and "run.py" in x for x in lines[1:])
+    assert all(x.startswith("  → ") for x in lines[1:])
+
+
+def test_PATH_の_python_が動けば何も出さない(monkeypatch):
+    monkeypatch.setattr(env.shutil, "which", lambda name: sys.executable if name == "python" else None)
+    assert env.python_command_lines() == []
+
+
+def test_PATH_に_python_がなければ何も出さない(monkeypatch):
+    monkeypatch.setattr(env.shutil, "which", lambda name: None)
+    assert env.python_command_lines() == []
+
+
+def test_doctor_の診断に_python_のコマンドの項目が入る(tmp_path, monkeypatch, capsys):
+    stub = tmp_path / "python.exe"
+    stub.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("PPTX_MAKER_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(env.shutil, "which", lambda name: str(stub) if name == "python" else None)
+    assert cli.main(["doctor"]) in (0, 3)  # 仮想環境がなければ 3。この項目だけでは終了コードを変えない
+    out = capsys.readouterr().out
+    assert "[任意] コマンドの python: 動きません" in out
+    assert out.index("[任意] コマンドの python") < out.index("[情報] プラグインのバージョン")
