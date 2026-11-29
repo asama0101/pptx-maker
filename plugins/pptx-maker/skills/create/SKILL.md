@@ -70,7 +70,7 @@ design-script.md の「設計図」「題とヘッドメッセージ」「原稿
 3. 6.1 を確かめて 3 章へ進む（承認は挟まない）。
 
 ## 3. 案を書く（`<元データ>/slides/`）
-design-directions.md と html-rules.md の「案を書く（create の 3・4 章）」を Read で読む。型の見本は components.md・patterns.md、アイコンは icons.md も読む。
+design-directions.md と html-rules.md の「案を書く（create の 3・4 章）」を Read で読む。型の見本は components.md、アイコンは icons.md も読む。
 - **全ページ（表紙・区切り・裏表紙も）で、2〜4 案** `NN-R1.html`〜`NN-R4.html` を書く。案の名前は、レイアウトの違いで付け（例: 左に結論枠と根拠 3 点）、断片の `data-variant` に書く。レイアウトの例は design-directions.md のカタログ。全体の方向は決めない。
 - **絵**（型にない図）: 案の中に `pp-picture` で描く。例と書き方は picture-craft.md（絵を描くときに読む）。
 
