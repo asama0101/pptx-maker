@@ -1,8 +1,8 @@
 """スライド案の選択結果（選択ページがコピーした JSON）の取り込みと読み込み。
 
 選択結果は、スライド 1 枚につき 1 ファイル `<dir>/choices/<NN>.json`（NN はスライド番号 2 桁）。
-中身は `{"at": …, "comment": "…", "pick": "R3", "status": "saved" | "approved"}`。人の確認があるページだけ、
-`"checks": {"R32": true, …}`（ルール ID → 確認したか）が付く（任意。なくてもよい）。
+中身は `{"at": …, "comment": "…", "pick": "R3", "status": "saved" | "approved"}`。人の確認（R32〜R34）は承認で済むので、
+選択には持たない（古い JSON の `checks` は、読むときも取り込むときも無視する）。
 承認済み（approved）のページには、承認した断片の指紋 `"frag"`（`fragment_hash`）も付く。`finalize` が、承認のあとで
 断片が変わっていないかを照合する（`load` には含めず、`frag_of` で読む。選択ページの指紋や検査値に影響しない）。
 選択ページの「Claude に渡す」がコピーする JSON は
@@ -40,8 +40,6 @@ def load(base: Path) -> dict[str, dict]:
             "comment": str(data.get("comment") or "").strip(),
             "status": data.get("status", ""),
         }
-        if isinstance(data.get("checks"), dict) and data["checks"]:  # 人の確認（任意。古い JSON にはない）
-            out[f.stem]["checks"] = data["checks"]
     if errors:
         raise ValueError("\n".join(errors))
     return out
@@ -133,23 +131,24 @@ def _parse(
             errors.append(f"{nn}: 案 {pick} はありません（候補: {', '.join(valid[nn])}）")
         elif status == "approved" and (comment.strip() or pick is None):
             errors.append(f"{nn}: 承認済みにはコメントなし・案の選択済みが要ります")
-        elif status == "approved" and cands is not None and (msg := _stale_fr(d.get("fr"), cands.get(nn, {}), pick)):
-            errors.append(f"{nn}: {msg}")
-        elif "checks" in d and not (
-            isinstance(d["checks"], dict) and all(isinstance(v, bool) for v in d["checks"].values())
-        ):
-            errors.append(f"{nn}: checks は、ルール ID から真偽（true・false）へのオブジェクトにしてください")
-        elif "edits" in d and (msg := _edits_error(d["edits"], valid.get(nn, []) if valid else None, cands)):
+        elif msg := _fr_or_edits_error(nn, d, pick, valid, cands):
             errors.append(f"{nn}: {msg}")
         else:
             out[nn] = {"pick": pick, "comment": comment.strip(), "status": status}
-            if d.get("checks"):
-                out[nn]["checks"] = d["checks"]
             if d.get("edits"):
                 out[nn]["edits"] = d["edits"]
     if errors:
         raise ValueError("\n".join(errors))
     return out
+
+
+def _fr_or_edits_error(nn: str, d: dict, pick: str | None, valid: dict | None, cands: dict | None) -> str | None:
+    """承認の指紋 `fr` が古い、または `edits` が今の断片と合わないときの理由。どちらも問題なければ None。"""
+    if d.get("status") == "approved" and cands is not None and (msg := _stale_fr(d.get("fr"), cands.get(nn, {}), pick)):
+        return msg
+    if "edits" in d:
+        return _edits_error(d["edits"], valid.get(nn, []) if valid else None, cands)
+    return None
 
 
 def _edits_error(edits: object, variants: list[str] | None, cands: dict | None) -> str | None:
@@ -324,12 +323,8 @@ def resolve(base: Path, slides: list[str]) -> list[str]:
     resolved = [nn for nn in slides if current[nn]["comment"]]
     for nn in resolved:
         d = current[nn]
-        _write(base, nn, {"pick": d["pick"], "comment": "", "status": "saved", **_keep_checks(d)})
+        _write(base, nn, {"pick": d["pick"], "comment": "", "status": "saved"})
     return resolved
-
-
-def _keep_checks(d: dict) -> dict:
-    return {"checks": d["checks"]} if "checks" in d else {}
 
 
 def read_state(base: Path) -> dict[str, dict]:
