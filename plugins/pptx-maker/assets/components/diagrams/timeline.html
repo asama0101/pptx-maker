@@ -1,0 +1,32 @@
+<!-- 用途: 時系列（タイムライン）。障害報告の経過・計画書の節目など、出来事を日付順に 5 つ並べる。軸の上下に交互にラベルを置く。
+     軸・印・連結線・ラベルの枠・文字をすべて図形・線・文字（pp-shape・pp-line・pp-text）で作るので、PowerPoint で動かして直せる。今の時点だけ強調色、計画（まだ起きていないこと）は破線（記号文法）。
+     差し替える所: チャートタイトル・出来事 5 つの日付・題・要点・今の時点の印（強調色にする出来事）・注釈。 -->
+<section class="slide" data-layout="diagram" data-type="timeline">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px">移行の経過と計画</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;line-height:1.35">設計は完了し、8月の展開開始から11月の旧回線解約までの3か月が山場になる</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px">SD-WAN移行の節目（2027年4〜11月。実線＝実績、破線＝計画、強調色＝今の時点）</div>
+  <div class="pp-line f-accent" data-note="軸：実線＝実績・確定（今の時点まで）、破線＝計画" style="left:64px;top:389px;width:630px;height:3px"></div>
+  <div class="pp-line dashed" data-note="計画の軸（破線）" style="left:694px;top:390px;width:522px"></div>
+  <div class="pp-line f-accent" style="left:173px;top:330px;width:3px;height:47px"></div>
+  <div class="pp-shape f-accent" data-shape="ellipse" data-note="出来事の印。今の時点だけ強調色、計画は枠のみの破線" style="left:162px;top:378px;width:24px;height:24px"></div>
+  <div class="pp-shape f-soft" data-note="ラベルの枠" style="left:64px;top:222px;width:220px;height:120px"></div>
+  <div class="pp-text" data-note="ラベル：日付・出来事・要点" style="left:72px;top:228px;width:204px;height:108px;font-size:var(--fs-body);line-height:1.25"><b style="color:var(--accent-dark)">2027/4</b><br><b>要件確定</b><br>対象48拠点・費用1.7億円を承認</div>
+  <div class="pp-line f-accent" style="left:403px;top:403px;width:3px;height:47px"></div>
+  <div class="pp-shape f-accent" data-shape="ellipse" data-note="出来事の印。今の時点だけ強調色、計画は枠のみの破線" style="left:392px;top:378px;width:24px;height:24px"></div>
+  <div class="pp-shape f-soft" data-note="ラベルの枠" style="left:294px;top:438px;width:220px;height:120px"></div>
+  <div class="pp-text" data-note="ラベル：日付・出来事・要点" style="left:302px;top:444px;width:204px;height:108px;font-size:var(--fs-body);line-height:1.25"><b style="color:var(--accent-dark)">2027/6</b><br><b>設計完了</b><br>回線とLTEの冗長構成を確定</div>
+  <div class="pp-line f-accent" style="left:633px;top:330px;width:3px;height:47px"></div>
+  <div class="pp-shape f-emph" data-shape="ellipse" data-note="出来事の印。今の時点だけ強調色、計画は枠のみの破線" style="left:622px;top:378px;width:24px;height:24px"></div>
+  <div class="pp-shape f-soft" data-note="ラベルの枠" style="left:524px;top:222px;width:220px;height:120px"></div>
+  <div class="pp-text" data-note="ラベル：日付・出来事・要点" style="left:532px;top:228px;width:204px;height:108px;font-size:var(--fs-body);line-height:1.25"><b style="color:var(--accent-dark)">2027/8</b><br><b>展開開始</b><br>第1陣16拠点を切替</div>
+  <div class="pp-line dashed vl" style="left:864px;top:403px;height:35px"></div>
+  <div class="pp-shape dashed" data-shape="ellipse" data-note="出来事の印。今の時点だけ強調色、計画は枠のみの破線" style="left:852px;top:378px;width:24px;height:24px"></div>
+  <div class="pp-shape f-soft dashed" data-note="ラベルの枠" style="left:754px;top:438px;width:220px;height:120px"></div>
+  <div class="pp-text" data-note="ラベル：日付・出来事・要点" style="left:762px;top:444px;width:204px;height:108px;font-size:var(--fs-body);line-height:1.25"><b style="color:var(--accent-dark)">2027/10</b><br><b>展開完了</b><br>全48拠点が新回線へ</div>
+  <div class="pp-line dashed vl" style="left:1094px;top:342px;height:35px"></div>
+  <div class="pp-shape dashed" data-shape="ellipse" data-note="出来事の印。今の時点だけ強調色、計画は枠のみの破線" style="left:1082px;top:378px;width:24px;height:24px"></div>
+  <div class="pp-shape f-soft dashed" data-note="ラベルの枠" style="left:984px;top:222px;width:220px;height:120px"></div>
+  <div class="pp-text" data-note="ラベル：日付・出来事・要点" style="left:992px;top:228px;width:204px;height:108px;font-size:var(--fs-body);line-height:1.25"><b style="color:var(--accent-dark)">2027/11</b><br><b>旧回線解約</b><br>月額コスト▲1,000万円が確定</div>
+  <div class="pp-text" data-part="注釈" data-note="注：前提と、時系列から言える含意" data-role="caption" style="left:64px;top:598px;width:1152px;height:42px;line-height:1.3">注: 日付は計画値。今の時点は2027年8月（第1陣の切替）<br>→ 展開完了の10月までに遅れが出ると、11月末の旧回線の契約更新に間に合わない</div>
+</section>

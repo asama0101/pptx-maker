@@ -5,6 +5,7 @@
  "charts/pie.html": {},
  "charts/stacked.html": {},
  "charts/waterfall.html": {},
+ "diagrams/timeline.html": {},
  "layouts/closing.html": {},
  "layouts/cover.html": {},
  "layouts/text.html": {},
@@ -13,5 +14,6 @@
  "pictures/network.html": {},
  "pictures/traffic-flow.html": {},
  "tables/actions.html": {},
+ "tables/gantt.html": {},
  "tables/options.html": {}
 }

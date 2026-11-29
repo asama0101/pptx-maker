@@ -37,7 +37,7 @@ LibreOffice と Playwright MCP は使わない。依存のハッシュ固定は�
 
 ## 部品
 
-`plugins/pptx-maker/assets/components/` に 15 本: `layouts/`（`cover`・`closing`・`text`）、`charts/`（`bar`・`hbar`・`line`・`pie`・`stacked`・`waterfall`）、`tables/`（`options`・`actions`）、`pictures/`（4 種）。デザイン違い（`-d2`・`-d3`）はない。ほかのページは自由設計で、指針は `references/html-rules.md` の「自由設計（R）の指針」。アイコンは `assets/icons/` の 30 個（`references/icons.md`）で、ほかは SVG でその場で描く。型を足したら `components.md` も更新し、`tests/test_components.py` を通す。
+`plugins/pptx-maker/assets/components/` に 17 本: `layouts/`（`cover`・`closing`・`text`）、`charts/`（`bar`・`hbar`・`line`・`pie`・`stacked`・`waterfall`）、`tables/`（`options`・`actions`・`gantt`）、`diagrams/`（`timeline`）、`pictures/`（4 種）。デザイン違い（`-d2`・`-d3`）はない。ほかのページは自由設計で、指針は `references/html-rules.md` の「自由設計（R）の指針」。アイコンは `assets/icons/` の 30 個（`references/icons.md`）で、ほかは SVG でその場で描く。型を足したら `components.md` も更新し、`tests/test_components.py` を通す。
 
 ## ファイルの置き場所
 
