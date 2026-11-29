@@ -1,8 +1,8 @@
-状態: 進行中
+状態: 完了
 
 # 案の選択ページの改修（確認の一本化・注意の強調・保存先の指定）の実装計画
 
-SPEC: [spec/review-page-approval-and-output.md](../spec/review-page-approval-and-output.md)。番号（受け入れ条件 1〜10）は SPEC のもの。
+SPEC: [spec/review-page-approval-and-output.md](../../spec/review-page-approval-and-output.md)。番号（受け入れ条件 1〜10）は SPEC のもの。
 
 ## 進め方
 

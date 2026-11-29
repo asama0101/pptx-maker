@@ -1,6 +1,8 @@
 # 案の選択ページの改修（確認の一本化・注意の強調・保存先の指定）
 
-対象: 案の選択ページ（`review.html`。`review_page.py`）、`choices.py`、`cli.py`、`paths.py`、create スキル。
+対象: 案の選択ページ（`review.html`。`review_page.py`）、`choices.py`、`cli.py`、`paths.py`、`lifecycle.py`、`folderdialog.py`、create スキル。
+
+決定の理由は、ADR（[0001](../adr/0001-approval-confirms-human-rules.md)・[0002](../adr/0002-relocate-after-build.md)）に書いた。
 
 ## 結論
 
@@ -45,10 +47,7 @@ Artifact: <https://claude.ai/artifact/DqssDSZ2UYFtx4jpcZ9goJ>（現状と提案�
 
 ### 「注意」の定義
 
-次の 2 つを合わせたもの。
-
-- ルール検査の注意（`warn`。機械・AI のどちらも）。
-- `review-page` の警告（図・絵・表・グラフが主役でない案。表紙・裏表紙・区切りは除く）。
+ルール検査の NG と注意（`ng`・`warn`。機械・AI のどちらも）の合計。案のバッジの「注意」と同じ数え方で、NG だけを別に強調はしない（ルール欄の行には、結果が NG か注意かが出る）。図・絵・表・グラフが主役でない案（表紙・裏表紙・区切りは除く）は、R17 の `warn` として入るので、別には数えない。
 
 資料全体（`deck`）の注意も数える。件数は、ページごとに、選んでいる案の分で数える（案を選んでいないページは、全案のうち最も多いもの）。
 
@@ -56,8 +55,8 @@ Artifact: <https://claude.ai/artifact/DqssDSZ2UYFtx4jpcZ9goJ>（現状と提案�
 
 | 記号 | 場所 | 動作 | 状態 |
 |---|---|---|---|
-| B | 左の一覧 | 注意があるページの行を琥珀色にし、「注意 n」のバッジを付ける。承認済み・コメントありの印とは色を分ける。資料全体の行も同様 | 決定 |
-| C | カード | 注意があるページは、「このページのルール」を最初から開く。注意の行を琥珀色にし、理由と「このルールで直して」を出す。OK の行は閉じておく。見出しの横に「注意 n」のバッジを付ける | 決定 |
+| B | 左の一覧 | 注意があるページの行を琥珀色にし、「注意 n」のバッジを付ける。承認済み・コメントありの印とは色を分ける。資料全体（ページに属さないルール）に注意があるときだけ、一覧の末尾に「資料全体」の行を出し、押すとルール一覧へ移る | 決定 |
+| C | カード | 注意があるページは、「このページのルール」を最初から開く。注意の行を琥珀色にし、理由と「このルールで直して」を出す。注意のないルールは「注意のないルール n 件を表示」で開く。見出しの横に「注意 n」のバッジを付ける | 決定 |
 
 - 琥珀色の文字は、白地・琥珀の淡色地の上で、コントラスト 4.5 以上にする（バッジは白文字・濃い琥珀地）。色だけで伝えず、「注意」の文字とアイコンを併用する。
 - 既存の凡例（「OK＝…　注意＝…」）は残す。
@@ -83,7 +82,7 @@ Artifact: <https://claude.ai/artifact/DqssDSZ2UYFtx4jpcZ9goJ>（現状と提案�
 
 ### フォルダ選択（Claude がダイアログを開く）
 
-- 新サブコマンド `pick-dir [--initial <パス>]`。Windows 標準の PowerShell（`System.Windows.Forms` のフォルダ選択ダイアログ。`-STA`）で開く。依存は足さない。選んだパスを `{"path": "<絶対パス>"}` で標準出力に出す。キャンセルは `{"path": null}`（終了コード 0）。10 分で切り、終了コード 2 にする。
+- 新サブコマンド `pick-dir [--initial <パス>]`。Windows 標準の PowerShell（`System.Windows.Forms` のフォルダ選択ダイアログ。`-STA`）で開く。依存は足さない。初期フォルダとタイトルは環境変数（`PPTX_MAKER_PICK_INITIAL`・`PPTX_MAKER_PICK_TITLE`）で渡し、スクリプトの文字列には埋め込まない（引用符や命令を含むパスが、命令として実行されないように）。選んだパスを `{"path": "<絶対パス>"}` で標準出力に出す。キャンセルは `{"path": null}`（終了コード 0）。10 分で切り、終了コード 2 にする。
 - ページの「フォルダを選ぶ」は、`window.__pickdir` に時刻を置く。ページは、Claude が開いたとき（Claude が `browser_evaluate` で `window.__claudeDriven = true` を置く）だけ、これを置く。
 - 待ちの関数を、`__handoff` と `__pickdir` の両方を見る形にする。戻り値は、`null`（時間切れ）か `{"kind": "handoff", "value": …}` か `{"kind": "pickdir"}`。
 - `pickdir` を受けたら、Claude は `pick-dir` を実行し、`path` があれば `window.__setOutdir(path)`（ページが定義。入力欄に入れる）を `browser_evaluate` で呼ぶ。そのあと `delete window.__pickdir` で消し、待ちに戻る。取り込み（`choices-import`）は行わない。
@@ -108,7 +107,8 @@ Artifact: <https://claude.ai/artifact/DqssDSZ2UYFtx4jpcZ9goJ>（現状と提案�
   - `out_dir` がない・今の保存先と同じなら、何もしない（`{"moved": false}`）。
   - 移し先 `<out_dir>/.pptx-maker-source/<成果物名>` が既にあれば、終了コード 4。上書きは別のサブコマンド `relocate-overwrite`（`init-overwrite` などと同じ。チャットで承認を得たあとだけ実行する）。
   - 移し先を作って全体を移し、移せたら元を消す。元の `.pptx-maker-source` が空になったら、それも消す。途中で失敗したら、元を残して終了コード 1（半端な移し先は消す）。
-  - 出力は `{"moved": true, "work": "<新しい元データのパス>"}`。
+  - 出力は `{"moved": true, "work": "<新しい元データのパス>"}`。元のフォルダを消せなかったときは、移し先は完成しているので、`note` を足して終了コード 0 で返す（元は利用者が手で消す）。
+  - 失敗したときは、こちらが作った移し先の親（`.pptx-maker-source`）も消す。
 - `.pptx-maker-source` を持つフォルダなら、PPTX のパス（`<保存先>/<成果物名>.pptx`）を作業フォルダの引数に渡せる（`resolve_work` の今の仕様のまま）。移したあとの「続きから」「作り直し」は、保存先のパスを示して行う。
 
 ### 失敗の扱い
@@ -129,9 +129,9 @@ Artifact: <https://claude.ai/artifact/DqssDSZ2UYFtx4jpcZ9goJ>（現状と提案�
 | 5 | 注意があるページだけに、B・C が出る。注意が 0 件のページは、行もカードも今のまま | `test_review_page_*` に追加 |
 | 6 | `outdir` を持つ JSON が、検査の表のとおり通る・断られる（UNC・相対・存在しない・プラグイン内・元データ内） | `tests/test_choices.py` に追加 |
 | 7 | `out_dir` があるとき、`build` の既定の PPTX が `<out_dir>` に出る。`--out` が優先する | `tests/test_build_out.py` |
-| 8 | `relocate` が、元データを移し、元を消す。移し先があれば終了コード 4、失敗すると元が残る | 新しいテスト |
-| 9 | `pick-dir` の出力が `{"path": …}` の形（ダイアログは差し替えて試す） | 新しいテスト |
-| 10 | サンプルで、保存先を指定して、create を最後まで通せる（PPTX と元データが保存先に入る） | 手で通す |
+| 8 | `relocate` が、元データを移し、元を消す。移し先があれば終了コード 4、失敗すると元が残る | `tests/test_relocate.py` |
+| 9 | `pick-dir` の出力が `{"path": …}` の形（OS の呼び出しだけを差し替える。実機のダイアログは手で確かめた） | `tests/test_pick_dir.py` |
+| 10 | サンプルで、保存先を指定して、create を最後まで通せる（PPTX と元データが保存先に入る） | 手で通した（実機のダイアログで選んだパスが、ページの欄に入るところまで確認） |
 
 ## 影響するファイル
 
