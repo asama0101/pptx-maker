@@ -521,7 +521,8 @@ def test_create_は取り込んだあと_作り直して開き直してから待
 
 def test_create_は評価できる待ちの関数をそのまま書く():
     """ページの CSP は unsafe-eval を許さない。文字列の述語（wait_for_function）は使えず、Promise の関数を渡す。"""
-    t = read(PKG / "references" / "review-flow.md")  # SKILL.md の字数のため、関数は review-flow.md の「待ちの関数」に置く
+    # SKILL.md の字数のため、関数は review-flow.md の「待ちの関数」に置く
+    t = read(PKG / "references" / "review-flow.md")
     for word in ("## 待ちの関数", "new Promise", "setTimeout", "100000", "window.__handoff"):
         assert word in t, word
     assert "待ちの関数" in skill_text("create")
