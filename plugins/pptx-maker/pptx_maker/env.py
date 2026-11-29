@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import venv
@@ -277,6 +278,24 @@ def version_lines() -> list[str]:
     ]
 
 
+def python_command_lines() -> list[str]:
+    """PATH の `python` が動かないとき（Microsoft Store のスタブなど）の、任意の項目と対処。動けば空。
+    SKILL.md のコマンドは `python` で呼ぶので、動かない環境では `py -3` などに読み替える必要がある。"""
+    found = shutil.which("python")
+    if found is None:
+        return []
+    try:
+        ok = subprocess.run([found, "-c", "pass"], capture_output=True, timeout=15, check=False).returncode == 0  # noqa: S603  # PATH の python を動かすか確かめるだけ
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    if ok:
+        return []
+    return [
+        f"[任意] コマンドの python: 動きません（{found}。Microsoft Store のスタブの可能性）",
+        "  → `python` の代わりに `py -3` か、専用 venv の python.exe で run.py を実行する",
+    ]
+
+
 def diagnosis(sel: Selection) -> list[str]:
     """doctor が出す、項目ごとの OK/NG と対処法。何も変更しない。"""
     out = lead_lines(full=True)
@@ -289,7 +308,7 @@ def diagnosis(sel: Selection) -> list[str]:
         out += [f"[NG] 仮想環境: {m}" for m in sel.missing] + [fix]
     else:
         out.append("[OK] 仮想環境・ライブラリ・chromium")
-    return out + version_lines()
+    return out + python_command_lines() + version_lines()
 
 
 def _install(py: str) -> int:

@@ -4,7 +4,7 @@ pptx-maker（v0.5.0）の内部構造・コマンド・テストの説明。利�
 
 ## 依存関係
 
-`python run.py --data <絶対パス> doctor`（`run.py` は `plugins/pptx-maker/` にある。スキルの中では `python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" doctor`。置き場は環境変数 `PPTX_MAKER_HOME` でも指定でき、そちらが優先される）で、専用の仮想環境の状態を項目ごとの OK/NG で確認できる。
+`python run.py --data <絶対パス> doctor`（`run.py` は `plugins/pptx-maker/` にある。スキルの中では `python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" doctor`。置き場は環境変数 `PPTX_MAKER_HOME` でも指定でき、そちらが優先される）で、専用の仮想環境の状態を項目ごとの OK/NG で確認できる。PATH の `python` が動かない（Microsoft Store のスタブなど）ときは、`[任意] コマンドの python` の行と、`py -3` などへの読み替えの案内が出る（終了コードは変えない）。
 
 | 区分 | 内容 |
 |---|---|
