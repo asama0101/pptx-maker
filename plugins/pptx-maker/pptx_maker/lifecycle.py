@@ -60,3 +60,42 @@ def ensure_derived(work: Path) -> bool:
             return False
     initdir.write_derived(work, cfg)
     return True
+
+
+def relocate(work: Path, overwrite: bool = False) -> tuple[Path, str | None] | None:
+    """元データ（作業フォルダ）を、template.json の out_dir の下の `.pptx-maker-source/<成果物名>` へ移す。
+    out_dir がない・今の出力先と同じなら、何もせず None。移したら（新しい作業フォルダ, 注意）を返す。
+    移し先があれば FileExistsError（overwrite なら、コピーできたあとに置き換える）。
+    コピーが失敗したら、半端な移し先と、こちらが作った親を消して、元を残したまま OSError を上げる。
+    元を消せなかったときは、移し先は完成しているので、注意の文を添えて返す。"""
+    work = Path(work).resolve()
+    out_dir = paths.read_cfg(work).get("out_dir")
+    if not out_dir:
+        return None
+    dest = Path(out_dir).resolve() / paths.SOURCE_PARENT / work.name
+    if dest == work:
+        return None
+    if dest.exists() and not overwrite:
+        raise FileExistsError(dest)
+    parent_made = not dest.parent.exists()
+    staging = dest.with_name(f"{dest.name}.moving")
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.copytree(work, staging)
+        if dest.exists():
+            shutil.rmtree(dest)
+        staging.replace(dest)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        if parent_made:
+            shutil.rmtree(dest.parent, ignore_errors=True)
+        raise
+    try:
+        shutil.rmtree(work)
+    except OSError as e:
+        return dest, f"元のフォルダを消せませんでした（移し先は完成しています。元は手で消してください）: {e}"
+    source_parent = work.parent
+    if source_parent.name == paths.SOURCE_PARENT and not any(source_parent.iterdir()):
+        source_parent.rmdir()
+    return dest, None

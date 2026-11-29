@@ -68,7 +68,7 @@ def _allowed_patterns(path):
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
-@pytest.mark.parametrize("cmd", ["init-overwrite", "build-overwrite", "template-overwrite"])
+@pytest.mark.parametrize("cmd", ["init-overwrite", "build-overwrite", "template-overwrite", "relocate-overwrite"])
 def test_allowed_tools_は上書き版のコマンドに一致しない(skill, cmd):
     command = f'{RUN} {cmd} "<元データ>" --out "x.pptx"'
     for pat in _allowed_patterns(skill):

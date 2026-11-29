@@ -235,7 +235,8 @@ def cmd_build(args) -> int:
     if not html.exists():
         print("エラー: final.html がありません（先に finalize を実行してください）", file=sys.stderr)
         return 2
-    default_out = paths.deck_dir(work) / f"{name}.pptx"
+    # out_dir は、案の選択ページで指定した保存先（なければ、元データの 2 つ上＝今までの出力先）
+    default_out = Path(cfg.get("out_dir") or paths.deck_dir(work)) / f"{name}.pptx"
     out = Path(args.out).resolve() if args.out else default_out
     if out.is_dir() or out.suffix.lower() != ".pptx":
         print(f"エラー: --out には .pptx のファイル名を指定してください（{out}）", file=sys.stderr)
@@ -308,6 +309,44 @@ def cmd_clean(args) -> int:
     return 0
 
 
+def cmd_relocate(args) -> int:
+    from . import lifecycle
+
+    work = paths.resolve_work(args.workdir)
+    if code := _no_cfg(work):
+        return code
+    try:
+        moved = lifecycle.relocate(work, overwrite=args.force)
+    except FileExistsError as e:
+        print(
+            f"エラー: 移し先に元データが既にあります: {e}。"
+            "置き換えてよければ relocate-overwrite（利用者の承認のあとだけ）を使ってください",
+            file=sys.stderr,
+        )
+        return 4
+    except OSError as e:
+        print(f"エラー: 元データを保存先へ移せませんでした。元データは元の場所に残っています（{e}）", file=sys.stderr)
+        return 1
+    if moved is None:
+        print(json.dumps({"moved": False}))
+        return 0
+    dest, note = moved
+    print(json.dumps({"moved": True, "work": str(dest), **({"note": note} if note else {})}, ensure_ascii=False))
+    return 0
+
+
+def cmd_pick_dir(args) -> int:
+    from . import folderdialog
+
+    try:
+        path = folderdialog.pick_folder(args.initial)
+    except ValueError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps({"path": path}, ensure_ascii=False))
+    return 0
+
+
 def cmd_finalize(args) -> int:
     from . import finalize
 
@@ -376,10 +415,14 @@ def cmd_choices_import(args) -> int:
         valid = {nn: sorted(c) for nn, c in cands.items()}
         text = paths.read_text(args.file)
         color = choices.color_of(text)  # 不正な色は、選択を書く前に断る
+        outdir = choices.outdir_of(text)  # 使えない保存先も、選択を書く前に断る
 
-        # 配色を、選択より先に書く。失敗しても選択は残らず、同じ JSON を貼り直せる（選択が先だと指紋が変わる）
+        # 配色と保存先を、選択より先に書く。失敗しても選択は残らず、同じ JSON を貼り直せる（選択が先だと指紋が変わる）
         def before_write() -> None:
-            design_colors.set_colors(work, color["accent"], [color["emphasis"]])
+            if color:
+                design_colors.set_colors(work, color["accent"], [color["emphasis"]])
+            if outdir:
+                paths.write_cfg(work, {**paths.read_cfg(work), "out_dir": outdir})
 
         rulebook.read_reviews(work)  # 判定の記録が壊れていれば、選択を書き換える前に止める
         before = choices.read_state(work)
@@ -401,7 +444,7 @@ def cmd_choices_import(args) -> int:
             work,
             text,
             valid,
-            before_write=before_write if color else None,
+            before_write=before_write if color or outdir else None,
             cands=cands,
             on_parsed=clear_stale,
             edited=edited,
@@ -413,7 +456,12 @@ def cmd_choices_import(args) -> int:
         return 2
     print(
         json.dumps(
-            {"comments": commented, **({"color": color} if color else {}), **({"edited": edited} if edited else {})},
+            {
+                "comments": commented,
+                **({"color": color} if color else {}),
+                **({"outdir": outdir} if outdir else {}),
+                **({"edited": edited} if edited else {}),
+            },
             ensure_ascii=False,
         )
     )
@@ -616,6 +664,15 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("clean")
     p.add_argument("workdir")
     p.set_defaults(fn=cmd_clean)
+    p = sub.add_parser("pick-dir", help="フォルダ選択ダイアログを開き、選ばれたパスを JSON で出す（キャンセルは null）")
+    p.add_argument("--initial", default="", help="ダイアログを開くときの初期フォルダ")
+    p.set_defaults(fn=cmd_pick_dir)
+    p = sub.add_parser("relocate", help="元データを、保存先（案の選択ページで指定したフォルダ）の下へ移す")
+    p.add_argument("workdir")
+    p.set_defaults(fn=cmd_relocate, force=False)
+    p = sub.add_parser("relocate-overwrite", help="移し先に元データがあれば置き換えて移す（利用者の承認のあとだけ）")
+    p.add_argument("workdir")
+    p.set_defaults(fn=cmd_relocate, force=True)
     p = sub.add_parser("finalize")
     p.add_argument("workdir")
     p.add_argument(

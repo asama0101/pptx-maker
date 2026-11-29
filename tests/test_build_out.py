@@ -173,6 +173,63 @@ def test_初回のビルドは_pptx_が無ければ止まらず出力する(work
     assert _slide_count(out) == 1
 
 
+# ---- 保存先（template.json の out_dir） ----
+
+
+def _set_out_dir(work, dest):
+    paths.write_cfg(work, {**paths.read_cfg(work), "out_dir": str(dest)})
+
+
+def _build_default(work, capsys, *extra):
+    """--out を付けずに build を呼ぶ。(終了コード, stdout, stderr)。"""
+    capsys.readouterr()
+    rc = cli.main(["build", str(work), *extra])
+    cap = capsys.readouterr()
+    return rc, cap.out, cap.err
+
+
+def test_out_dir_があると既定の_pptx_の置き場がそこになる(work, tmp_path, temp_root, no_browser, capsys):
+    dest = tmp_path / "elsewhere"
+    dest.mkdir()
+    (dest / "deck.pptx").write_bytes(b"old")  # 既定の置き場にある PPTX は、上書きなしでは止まる
+    _set_out_dir(work, dest)
+    rc, stdout, err = _build_default(work, capsys)
+    assert rc == 4
+    assert str(dest / "deck.pptx") in err
+    assert stdout == ""
+
+
+def test_out_dir_がなければ既定の置き場は今までどおり出力先の直下(work, temp_root, no_browser, capsys):
+    (paths.deck_dir(work) / "deck.pptx").write_bytes(b"old")
+    rc, _, err = _build_default(work, capsys)
+    assert rc == 4
+    assert str(paths.deck_dir(work) / "deck.pptx") in err
+
+
+@pytest.mark.slow
+def test_out_dir_があるとき_pptx_は保存先に出て_元の出力先には出ない(work, tmp_path, temp_root, capsys):
+    dest = tmp_path / "elsewhere"
+    dest.mkdir()
+    _set_out_dir(work, dest)
+    rc, stdout, _ = _build_default(work, capsys)
+    assert rc == 0
+    assert json.loads(stdout)["pptx"] == str(dest / "deck.pptx")
+    assert _slide_count(dest / "deck.pptx") == 1
+    assert not (paths.deck_dir(work) / "deck.pptx").exists()
+
+
+@pytest.mark.slow
+def test_out_dir_があっても_out_を付ければ_out_が優先する(work, tmp_path, temp_root, capsys):
+    dest = tmp_path / "elsewhere"
+    dest.mkdir()
+    _set_out_dir(work, dest)
+    explicit = tmp_path / "explicit.pptx"
+    rc, stdout, _ = _build_default(work, capsys, "--out", str(explicit))
+    assert rc == 0
+    assert json.loads(stdout)["pptx"] == str(explicit)
+    assert not (dest / "deck.pptx").exists()
+
+
 # ---- 書き込めない出力先 ----
 
 
