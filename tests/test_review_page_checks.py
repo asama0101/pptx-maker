@@ -1,5 +1,5 @@
 # ruff: noqa: S101  # pytest の assert
-"""案の選択ページの 2c-2: 測る検査（R20・R23・R26）、AI 判定の表示、人の確認のチェックと JSON の checks。"""
+"""案の選択ページの 2c-2: 測る検査（R20・R23・R26）、AI 判定の表示、承認が人の確認を兼ねること。"""
 
 import json
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pptx_maker import choices, cli, consulting, fragcheck, initdir, paths, review_page
 
-from tests._flow import copied, write_slide
+from tests._flow import write_slide
 from tests.test_review_page_render import CLIP
 
 SCRIPT = (
@@ -126,44 +126,6 @@ def test_variant_measure_failure_keeps_its_reason(tmp_path, monkeypatch):
     assert "02-R1" in consulting.evaluate(work, measure=True)["measure_error"]
 
 
-# --- (b)(c) checks の JSON ---
-
-CHECKS = {"R32": True, "R34": True}
-
-
-def test_checksum_covers_checks():
-    a = {"02": {"pick": "R1", "status": "saved", "comment": ""}}
-    b = {"02": {**a["02"], "checks": CHECKS}}
-    assert choices.checksum(a) != choices.checksum(b)
-
-
-def test_import_writes_checks_only_when_present(tmp_path):
-    pages = {
-        "01": {"pick": "R1", "status": "saved", "comment": "", "checks": CHECKS},
-        "02": {"pick": "R1", "status": "saved", "comment": ""},
-    }
-    choices.import_text(tmp_path, copied(tmp_path, pages))
-    assert json.loads((tmp_path / "choices" / "01.json").read_text("utf-8"))["checks"] == CHECKS
-    assert "checks" not in json.loads((tmp_path / "choices" / "02.json").read_text("utf-8"))
-    assert choices.load(tmp_path)["01"]["checks"] == CHECKS
-    assert "checks" not in choices.load(tmp_path)["02"]
-
-
-@pytest.mark.parametrize("bad", [["R32"], {"R32": "yes"}, {"R32": 1}, "R32"])
-def test_import_rejects_bad_checks_and_writes_nothing(tmp_path, bad):
-    pages = {"01": {"pick": "R1", "status": "saved", "comment": "", "checks": bad}}
-    with pytest.raises(ValueError, match="01: checks"):
-        choices.import_text(tmp_path, copied(tmp_path, pages))
-    assert not (tmp_path / "choices").exists()
-
-
-def test_resolve_keeps_checks(tmp_path):
-    pages = {"01": {"pick": "R1", "status": "saved", "comment": "直す", "checks": CHECKS}}
-    choices.import_text(tmp_path, copied(tmp_path, pages))
-    choices.resolve(tmp_path, ["01"])
-    assert choices.load(tmp_path)["01"]["checks"] == CHECKS
-
-
 # --- (d) ブラウザ ---
 
 
@@ -199,97 +161,88 @@ def _share(pg):
     return json.loads(pg.evaluate("window.__copied"))
 
 
-@pytest.mark.slow
-def test_human_check_is_one_deck_field_not_per_page(page):
-    assert page.locator("#rv-deck-btn").count() == 1
-    assert page.locator(".rv-hc").count() == 0  # ページごとの欄はない
-    deck = page.text_content("#rv-deck")
-    assert all(r in deck for r in ("R32", "R33", "R34"))
-    assert "人の確認 未了 3 件" in page.text_content("#ptxt")
+NOTE = "承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします"
+
+
+def _r32(pg, nn="02"):
+    """ルール一覧の R32（人の確認）のセルの文字。"""
+    pg.click("#rv-tab-rules")
+    text = pg.locator(f"#rv-rules tr[data-rule='R32'] td[data-pg='{nn}']").text_content().strip()
+    pg.click("#rv-tab-pick")
+    return text
 
 
 @pytest.mark.slow
-def test_deck_field_is_disabled_until_every_body_page_has_a_pick(page):  # M1
-    assert page.locator("#rv-deck-btn").is_disabled()
-    assert "全ページで案を選ぶと確認できます" in page.text_content("#rv-deck")
-    page.click("#pg-02 .rvthumb[data-k='R2']")
-    assert page.locator("#rv-deck-btn").is_enabled()
-    # 表紙・裏表紙（本文でない）は未選択のままでも押せる。JSON に出るのは、選んだ本文ページだけ
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
-    j = _share(page)
-    assert set(j["pages"]) == {"02"}
-
-
-@pytest.mark.slow
-def test_deck_field_needs_the_confirm_step_and_cancel_changes_nothing(page):
-    page.click("#pg-02 .rvthumb[data-k='R1']")
-    page.click("#rv-deck-btn")
-    assert page.locator("#rv-deck-confirm").is_visible()
-    assert "本文 1 ページすべてで" in page.text_content("#rv-deck-confirm")
-    assert "R32" in page.text_content("#rv-deck-confirm")
-    assert "checks" not in _share(page)["pages"]["02"]  # 押しただけでは付かない
-    page.click("#rv-deck-cancel")
-    assert page.locator("#rv-deck-confirm").is_hidden()
-    assert "checks" not in _share(page)["pages"]["02"]
-    assert page.locator("#rv-deck-btn").get_attribute("aria-pressed") == "false"
-
-
-@pytest.mark.slow
-def test_deck_confirm_writes_all_items_to_every_body_page_and_checksum_matches(page):
-    page.click("#pg-02 .rvthumb[data-k='R1']")
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
-    j = _share(page)
-    assert j["pages"]["02"]["checks"] == {"R32": True, "R33": True, "R34": True}
-    assert j["check"] == choices.checksum(j["pages"])  # JS の fnv と Python の checksum が一致
-    assert all("checks" not in v for k, v in j["pages"].items() if k != "02")
-    stored = json.loads(page.evaluate("localStorage.getItem(Object.keys(localStorage)[0])"))
-    assert stored["02"]["checks"] == {"R32": True, "R33": True, "R34": True}
-    assert page.locator("#rv-deck-btn").get_attribute("aria-pressed") == "true"
+def test_there_is_no_deck_confirmation_field(page):
+    assert page.locator("#rv-deck").count() == 0
+    assert page.locator("#rv-deck-btn").count() == 0
+    assert page.locator(".rv-hwarn").count() == 0
+    assert "資料全体の確認" not in page.inner_text("#rv")
     assert "人の確認 未了" not in page.text_content("#ptxt")
+
+
+@pytest.mark.slow
+def test_approval_note_is_shown_by_the_bulk_button_and_on_each_card(page):
+    assert NOTE in page.text_content("#rv-approve-note")
+    assert NOTE in page.text_content("#pg-02 .rv-apnote")
+
+
+@pytest.mark.slow
+def test_individual_approval_confirms_the_human_rules_and_undo_reverts(page):
+    page.click("#pg-02 .rvthumb[data-k='R1']")
+    assert _r32(page) == "未確認"
+    page.click("#pg-02 button[data-act='approve']")
+    assert _r32(page) == "確認済み"
+    page.click("#pg-02 button[data-act='undo']")
+    assert _r32(page) == "未確認"
     assert page.errors == []
 
 
 @pytest.mark.slow
-def test_unchecking_is_one_click_without_confirm(page):
+def test_changing_the_pick_or_commenting_reverts_the_confirmation(page):
     page.click("#pg-02 .rvthumb[data-k='R1']")
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
-    page.click("#rv-deck-btn")
-    assert page.locator("#rv-deck-confirm").is_hidden()
-    assert "checks" not in _share(page)["pages"]["02"]
-    assert "人の確認 未了 3 件" in page.text_content("#ptxt")
+    page.click("#pg-02 button[data-act='approve']")
+    page.click("#pg-02 .rvthumb[data-k='R2']")  # 選び直すと承認が外れる
+    assert _r32(page) == "未確認"
+    page.click("#pg-02 button[data-act='approve']")
+    assert _r32(page) == "確認済み"
+    page.fill("#pg-02 .rvta", "直してください")
+    assert _r32(page) == "未確認"
 
 
 @pytest.mark.slow
-def test_deck_confirm_survives_rebuild_after_import(page, tmp_path):  # 保存先は choices/（既存の経路）
+def test_approval_without_deck_confirmation_has_no_warning(page):
+    page.click("#pg-02 .rvthumb[data-k='R2']")
+    page.click("#pg-02 button[data-act='approve']")
+    assert page.locator("#pg-02 .rv-hwarn").count() == 0
+    assert _share(page)["pages"]["02"]["status"] == "approved"
+
+
+@pytest.mark.slow
+def test_payload_has_no_checks_and_the_checksum_matches(page):
     page.click("#pg-02 .rvthumb[data-k='R1']")
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
+    page.click("#pg-02 button[data-act='approve']")
     j = _share(page)
+    assert all("checks" not in v for v in j["pages"].values())
+    assert j["check"] == choices.checksum(j["pages"])  # JS の fnv と Python の checksum が一致
+    stored = json.loads(page.evaluate("localStorage.getItem(Object.keys(localStorage)[0])"))
+    assert all("checks" not in v for v in stored.values())
+    assert page.errors == []
+
+
+@pytest.mark.slow
+def test_approved_page_stays_confirmed_after_import_and_rebuild(page, tmp_path):
+    page.click("#pg-02 .rvthumb[data-k='R1']")
+    page.click("#pg-02 button[data-act='approve']")
     f = tmp_path / "paste.txt"
-    f.write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+    f.write_text(json.dumps(_share(page), ensure_ascii=False), encoding="utf-8")
     assert cli.entry(["choices-import", str(page.work), "--file", str(f)]) == 0
     review_page.build(page.work, measure=False)
     fresh = page.context.browser.new_page()
     fresh.add_init_script(CLIP)
     fresh.goto((page.work / "review.html").as_uri())
     fresh.wait_for_function("document.querySelectorAll('.rvh').length === 9")
-    assert fresh.locator("#rv-deck-btn").get_attribute("aria-pressed") == "true"
-
-
-@pytest.mark.slow
-def test_approve_with_deck_unconfirmed_warns_but_approves(page):
-    page.click("#pg-02 .rvthumb[data-k='R2']")
-    page.click("#pg-02 button[data-act='approve']")
-    assert "資料全体の確認が未了" in page.text_content("#pg-02 .rv-hwarn")
-    assert "R32" in page.text_content("#pg-02 .rv-hwarn")
-    assert _share(page)["pages"]["02"]["status"] == "approved"
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
-    assert page.locator("#pg-02 .rv-hwarn").is_hidden()
-    assert page.locator("#pg-02 .rv-hdone").count() == 0
+    assert _r32(fresh) == "確認済み"
 
 
 @pytest.mark.slow
@@ -297,10 +250,10 @@ def test_rules_tab_shows_human_status_and_ai_cells(page):
     page.click("#rv-tab-rules")
     cell = page.locator("#rv-rules tr[data-rule='R32'] td[data-pg='02']")
     assert cell.text_content().strip() == "未確認"
+    assert "承認すると確認済みになります" in cell.get_attribute("title")
     page.click("#rv-tab-pick")
     page.click("#pg-02 .rvthumb[data-k='R1']")
-    page.click("#rv-deck-btn")
-    page.click("#rv-deck-ok")
+    page.click("#pg-02 button[data-act='approve']")
     page.click("#rv-tab-rules")
     assert cell.text_content().strip() == "確認済み"
     assert (
@@ -312,6 +265,7 @@ def test_rules_tab_shows_human_status_and_ai_cells(page):
     assert ai.get_attribute("title").startswith("R19: AI 判定: ")
     assert page.locator("#rv-rules tr[data-rule='R21'] td[data-pg='02']").text_content().strip() == "AI判定待ち"
     assert "AI判定待ち" in page.text_content("#rv-legend")
+    assert "資料全体の確認" not in page.text_content("#rv-legend")
     page.click("#rv-rules tr[data-rule='R19'] th")
     assert "ok:" in page.text_content("#rv-detail")  # 採点表
     page.click("#rv-rules tr[data-rule='R32'] th")

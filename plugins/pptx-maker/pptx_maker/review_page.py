@@ -115,14 +115,7 @@ details.rv-prules summary { cursor:pointer; } details.rv-prules table { margin-t
 details.rv-prules .rvbtn { padding:2px 10px; font-size:12px; white-space:nowrap; }
 details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ルール・判定者・対象・結果は折り返さない */
 .rv-st-done { color:var(--rv-ok); } .rv-st-undone { color:var(--rv-warn); } .rv-st-pending { color:var(--rv-mut); }
-.rv-deck { flex-basis:100%; border:1px solid var(--rv-line); border-radius:8px; padding:6px 12px; display:grid; gap:6px; font-size:13px; background:var(--rv-surface); }
-.rv-deck-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.rv-deck-row b { font-size:13px; }
-.rv-deck-btn[aria-pressed="true"] { border-color:var(--rv-ok); color:var(--rv-ok); font-weight:700; }
-.rv-deck-hint { color:var(--rv-mut); }
-.rv-deck-confirm { border-left:3px solid var(--rv-warn); padding:2px 10px; display:grid; gap:6px; }
-.rv-deck-confirm .rvrow { display:flex; gap:8px; }
-.rv-hwarn { font-size:13px; color:var(--rv-warn); border-left:3px solid var(--rv-warn); padding:2px 10px; }
+.rv-apnote { font-size:13px; color:var(--rv-mut); margin:2px 0; }
 .rv-rubric { white-space:pre-wrap; margin:2px 0; }
 .rv-color { flex-basis:100%; display:flex; align-items:center; gap:10px; min-width:0; }
 .rv-color-label { font-size:13px; font-weight:700; white-space:nowrap; }
@@ -140,7 +133,8 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 <div id="rv">
   <header class="rvtop">
     <h1>スライド案の選択</h1>
-    <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、人の確認の項目が済んでいるページを、まとめて承認します">選択済みを一括承認</button></div>
+    <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
+    <p class="rv-apnote" id="rv-approve-note">承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします</p>
     <p class="rvmsg" id="st"></p>
     <p class="rvmsg" id="rv-bulk-msg" role="status"></p>
     <textarea class="rvout" id="out" readonly hidden></textarea>
@@ -150,7 +144,6 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
       <button class="rv-tab" type="button" role="tab" id="rv-tab-vert" data-tab="vert">縦読み</button>
     </nav>
     <div class="rv-color" id="rv-color-panel"></div>
-    <div class="rv-deck" id="rv-deck" hidden></div>
   </header>
   <div class="rvintro" id="rv-intro">
     <p>各ページで案を選び、直したい点があればコメント欄に書き、よければ「承認」を押してください。</p>
@@ -171,16 +164,11 @@ var FR = __FR__;  // 各スライド・各案の断片の指紋（choices.fragme
 var STAMP = "__STAMP__";
 (function () {
 var PAGES = JSON.parse(document.getElementById("data").textContent);
-var FRAMES = [], P = {}, S = {}, order = [], syncs = [], pending = [], WARN = {}, SHADOWS = [];
+var FRAMES = [], P = {}, S = {}, order = [], syncs = [], pending = [], SHADOWS = [];
 var RV = JSON.parse(document.getElementById("rv-data").textContent);  // ルール表示のデータ。原稿がなければ null（タブを出さない）
-var HUM = RV ? RV.human : [];  // 人の確認の項目（有効な人のルール）。確認は本文スライドだけ
+var HUM = RV ? RV.human : [];  // 人の確認の項目（有効な人のルール）。承認したページは、これを確認したものとする（本文スライドだけ）
 var BODY = {};
 if (RV) RV.vertical.rows.forEach(function (r) { BODY[r.nn] = true; });
-function cleanChecks(c) {  // 人の確認の状態。今ある項目の、true だけを残す（順序は項目の順）
-  var o = {};
-  HUM.forEach(function (x) { if (c && c[x.rule] === true) o[x.rule] = true; });
-  return o;
-}
 // --- 編集モード（文言・位置の直し）: 断片の文字列から数えた番号（fragedit.parts と同じ規則）で要素を指す ---
 var PPKIND = /^pp-(text|shape|line|image|table|chart|picture)$/, GEO = ["left", "top", "width", "height"];
 function ppKind(el) {
@@ -226,7 +214,6 @@ PAGES.forEach(function (p) {
     pick: had ? i.pick : (ks.length === 1 ? ks[0] : null),
     status: had && (i.status === "approved" || i.status === "saved") ? i.status : null,
     comment: typeof i.comment === "string" ? i.comment : "",
-    checks: cleanChecks(i.checks),
     edits: {},
     fr: null
   };
@@ -241,7 +228,7 @@ try {
     if (x && (x.pick === null || P[nn].keys.indexOf(x.pick) >= 0) && typeof x.comment === "string" && (x.status === "approved" || x.status === "saved" || x.status === null)) {
       var fr = x.pick === null ? null : (FR[nn] || {})[x.pick] || null;
       // 承認は、見た断片の指紋 fr が今の断片と同じときだけ復元する（断片が直されていたら saved に落とす）
-      S[nn] = {pick: x.pick, status: x.status === "approved" && x.fr !== fr ? "saved" : x.status, comment: x.comment, checks: cleanChecks(x.checks), edits: cleanEdits(nn, x.edits), fr: x.status === "approved" && x.fr === fr ? fr : null};
+      S[nn] = {pick: x.pick, status: x.status === "approved" && x.fr !== fr ? "saved" : x.status, comment: x.comment, edits: cleanEdits(nn, x.edits), fr: x.status === "approved" && x.fr === fr ? fr : null};
     }
   });
 } catch (e) {}
@@ -488,35 +475,29 @@ function setBig(nn) {
 // 選び直し・コメントは承認をやり直しにする（承認は「今見えている案とコメントなし」への承認）
 function touch(nn) { if (S[nn].status === "approved") { S[nn].status = "saved"; S[nn].fr = null; } $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; }
 function hasEdits(nn) { return Object.keys(S[nn].edits).length > 0; }
-function approveOne(nn) { if (!S[nn].pick) S[nn].pick = shown(nn); S[nn].status = "approved"; S[nn].fr = (FR[nn] || {})[S[nn].pick] || null; WARN[nn] = true; }
-function bulkApprove() {  // 案を選んであり、コメントが空で、人の確認の項目が全部済んでいるページを承認する。承認済みは変えない
-  var done = [], why = {edits: [], comment: [], checks: [], nopick: []};
+function approveOne(nn) { if (!S[nn].pick) S[nn].pick = shown(nn); S[nn].status = "approved"; S[nn].fr = (FR[nn] || {})[S[nn].pick] || null; }
+function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
+  var done = [], why = {edits: [], comment: [], nopick: []};
   order.forEach(function (nn) {
     var s = S[nn];
     if (s.status === "approved") return;
     if (!s.pick) why.nopick.push(nn);
     else if (hasEdits(nn)) why.edits.push(nn);
     else if (s.comment.trim()) why.comment.push(nn);
-    else if (unchecked(nn).length) why.checks.push(nn);
     else { approveOne(nn); done.push(nn); }
   });
   refresh();
-  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["コメントあり", why.comment], ["確認項目が未チェック", why.checks], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
+  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["コメントあり", why.comment], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
   $("rv-bulk-msg").textContent = "承認 " + done.length + " 件" + (parts.length ? "。承認しなかったページ: " + parts.join("、") : "。");
 }
-function unchecked(nn) { return BODY[nn] ? HUM.filter(function (x) { return !S[nn].checks[x.rule]; }) : []; }
-// 人の確認は資料全体で 1 回。本文の全ページが全項目を持つときだけ「確認済み」（欄の状態は、専用の記録を持たず、ここで決める）
-function bodyPages() { return order.filter(function (n) { return BODY[n]; }); }
-function deckLeft() { var bp = bodyPages(); return HUM.filter(function (x) { return bp.some(function (n) { return !S[n].checks[x.rule]; }); }); }
-function humanLeft() { return bodyPages().length ? deckLeft().length : 0; }
+function confirmed(nn) { return !!BODY[nn] && S[nn].status === "approved"; }  // 人の確認は承認で済む（本文のページだけ）
 var nav = $("nav"), main = $("pages");
 syncs.push(function () {
-  var ok = order.filter(function (n) { return S[n].status === "approved"; }).length, t = $("ptxt"), hl = humanLeft();
+  var ok = order.filter(function (n) { return S[n].status === "approved"; }).length, t = $("ptxt");
   $("bar").style.width = (ok / order.length * 100) + "%";
   t.textContent = "";
   t.appendChild(h("b", {text: "承認 " + ok + "/" + order.length}));
   t.appendChild(document.createTextNode("　未承認 " + (order.length - ok)));
-  if (hl) t.appendChild(document.createTextNode("　人の確認 未了 " + hl + " 件"));
 });
 order.forEach(function (nn) {
   var p = P[nn], title = p.title || "";
@@ -543,13 +524,13 @@ order.forEach(function (nn) {
   eb.addEventListener("click", function () { toggleEdit(nn); });
   er.addEventListener("click", function () { resetEdits(nn); });
   ta.addEventListener("input", function () { S[nn].comment = ta.value; touch(nn); refresh(); });
-  ok.addEventListener("click", function () { approveOne(nn); $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });  // 未確認の項目があっても承認は止めない（警告だけ）
-  undo.addEventListener("click", function () { S[nn].status = "saved"; WARN[nn] = false; $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
-  var hwarn = h("div", {class: "rv-hwarn", role: "alert"});
+  ok.addEventListener("click", function () { approveOne(nn); $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
+  undo.addEventListener("click", function () { S[nn].status = "saved"; $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
+  var apnote = h("div", {class: "rv-apnote", text: "承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします"});
   var sec = h("section", {class: "rvpg", id: "pg-" + nn}, [
     h("h2", {}, [h("span", {text: "スライド " + nn + (title ? "　" + title : "")}), bd]),
     big, thumbs, RV && RV.pages[nn] ? prules(nn, ta) : null,
-    h("div", {class: "rvctl"}, [ta, h("div", {class: "rvrow"}, [ok, undo, eb, er]), en, hwarn, note])
+    h("div", {class: "rvctl"}, [ta, h("div", {class: "rvrow"}, [ok, undo, eb, er]), apnote, en, note])
   ]);
   main.appendChild(sec);
   big.appendChild(frame(nn, shown(nn)));
@@ -563,54 +544,10 @@ order.forEach(function (nn) {
     undo.hidden = !appr;
     er.hidden = !editing(nn);
     eb.textContent = editing(nn) ? "編集を終える" : "編集";
-    var left = BODY[nn] ? deckLeft() : [];
-    hwarn.hidden = !(WARN[nn] && appr && left.length);
-    hwarn.textContent = hwarn.hidden ? "" : "資料全体の確認が未了: " + left.map(function (x) { return x.rule + " " + x.name; }).join("、") + "。上の帯の「資料全体の確認」で確認してください";
     note.textContent = appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : cm ? "コメントがあるうちは承認できません。Claude に直してもらってから承認してください。" : "直したい点があればコメント欄へ。よければ「承認」。";
   });
 });
 
-// 人が確認する項目: 資料全体で 1 回。「確認済みにする」で、本文の全ページの S[nn].checks に全項目を書く
-// （保存先と「Claude に渡す」の JSON の形は、ページごとの確認のときと同じ）。全ページで案を選ぶまで押せない
-function buildDeck() {
-  var box = $("rv-deck"), bp = bodyPages(), asking = false;
-  if (!RV || !HUM.length || !bp.length) return;  // 原稿がない・本文のページがないときは出さない
-  var list = HUM.map(function (x) { return x.rule + " " + x.name; }).join("、");
-  var btn = h("button", {class: "rvbtn rv-deck-btn", type: "button", id: "rv-deck-btn", "aria-pressed": "false"});
-  var hint = h("span", {class: "rv-deck-hint"});
-  var okb = h("button", {class: "rvbtn pri", type: "button", id: "rv-deck-ok", text: "確認済みにする"});
-  var cancel = h("button", {class: "rvbtn", type: "button", id: "rv-deck-cancel", text: "やめる"});
-  var msg = h("p", {id: "rv-deck-msg"});
-  var conf = h("div", {class: "rv-deck-confirm", id: "rv-deck-confirm"}, [msg, h("div", {class: "rvrow"}, [okb, cancel])]);
-  box.appendChild(h("div", {class: "rv-deck-row"}, [h("b", {text: "資料全体の確認"}), btn, hint]));
-  box.appendChild(conf);
-  function setAll(on) {
-    bp.forEach(function (n) {
-      var c = {};
-      if (on) HUM.forEach(function (x) { c[x.rule] = true; });
-      S[n].checks = cleanChecks(c);
-    });
-    asking = false;
-    refresh();
-  }
-  btn.addEventListener("click", function () {
-    if (!deckLeft().length) { setAll(false); return; }  // 外す操作は、確認文なしで 1 回
-    asking = true;
-    refresh();
-  });
-  okb.addEventListener("click", function () { setAll(true); });
-  cancel.addEventListener("click", function () { asking = false; refresh(); });
-  syncs.push(function () {
-    var done = !deckLeft().length, picked = bp.every(function (n) { return S[n].pick; });
-    btn.setAttribute("aria-pressed", String(done));
-    btn.textContent = done ? "☑ 確認済み（外す）" : "☐ " + HUM.map(function (x) { return x.rule; }).join("・") + " を確認する";
-    btn.disabled = !done && !picked;  // M1: 全ページで案を選ぶまで押せない。外す操作は常にできる
-    hint.textContent = !done && !picked ? "全ページで案を選ぶと確認できます" : "";
-    msg.textContent = "本文 " + bp.length + " ページすべてで、" + list + "（と、利用者が足した人のルール）を確認しましたか。確認済みにすると、全ページに確認済みの印が付き、「選択済みを一括承認」で承認できます。";
-    conf.hidden = done || !asking || btn.disabled;
-  });
-}
-buildDeck();
 function badges(nn, k) {
   var m = RV.meta[nn][k], c = cnt(pageRules(nn, k));
   var t = ["主役 " + m.kind, "強調 " + m.emph, "文字 " + m.chars + "字"];
@@ -650,15 +587,14 @@ function goTab(name) {
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
   $("rv-color-panel").hidden = name !== "pick";
-  $("rv-deck").hidden = name !== "pick" || !$("rv-deck").firstChild;  // 資料全体の確認欄（本文のページがなければ空）
   if (name === "rules") renderRules();
   if (name === "vert") renderVert();
 }
 function cellOf(rid, nn) {  // ルールのセル: [status, message]。nn が null なら「全体」
   var ids = RV.vertical.rows.map(function (r) { return r.nn; }).filter(function (n) { return P[n]; });
-  if (RVR[rid].kind === "人") {  // そのページの確認の状態。全体は、全ページが確認済みか
-    if (nn !== null) return S[nn] && S[nn].checks[rid] ? ["done", "確認済み"] : ["undone", "未確認（人が質問に答えて確認する）"];
-    var n = ids.filter(function (m) { return S[m].checks[rid]; }).length;
+  if (RVR[rid].kind === "人") {  // そのページの確認の状態は、承認から決まる。全体は、全ページが確認済みか
+    if (nn !== null) return confirmed(nn) ? ["done", "確認済み（承認で確認済みになりました）"] : ["undone", "未確認（承認すると確認済みになります）"];
+    var n = ids.filter(function (m) { return confirmed(m); }).length;
     return n === ids.length && n ? ["done", "全ページ確認済み"] : ["undone", "確認済み " + n + "/" + ids.length + " ページ"];
   }
   var src = nn === null ? RV.deck : pageRules(nn, shown(nn));
@@ -681,7 +617,7 @@ function renderRules() {
   var c = cnt(all);
   var detail = h("div", {class: "rv-detail", id: "rv-detail"}, [h("p", {text: "ルールの行をクリックすると、説明が出ます。セルをクリックすると、そのページへ移ります。"})]);
   var legend = h("div", {class: "rv-legend", id: "rv-legend"}, [
-    h("div", {}, [h("b", {text: "凡例　"}), document.createTextNode("OK＝指摘なし　NG＝必須の自動検査の指摘　注意＝推奨・要確認の指摘　確認済み／未確認＝人が質問に答えて確認する項目（資料全体の確認）　build時＝PPTX を作るとき（build）に自動検査　・＝そのページ・案には当たらない")]),
+    h("div", {}, [h("b", {text: "凡例　"}), document.createTextNode("OK＝指摘なし　NG＝必須の自動検査の指摘　注意＝推奨・要確認の指摘　確認済み／未確認＝人が確認する項目（承認すると確認済みになります）　build時＝PPTX を作るとき（build）に自動検査　・＝そのページ・案には当たらない")]),
     h("div", {}, [document.createTextNode("AI＝Claude が採点表で判定（誤りうる）　AI判定待ち＝Claude がまだ判定していない（記録がない。案を直して判定を消したときも、この表示になる。判定は rule-review-import で記録する）")]),
     h("div", {}, [h("b", {text: "いまの指摘　"}), document.createTextNode("NG " + c.ng + " 件／注意 " + c.warn + " 件／AI 判定待ち " + c.pending + " 件（案は、各ページで選んでいる案。選んでいなければ先頭の案。AI 判定待ちは NG・注意に数えない）")])
   ]);
@@ -715,7 +651,7 @@ function renderVert() {
   box.textContent = "";
   RV.vertical.rows.forEach(function (r) {
     var c = cnt(P[r.nn] ? pageRules(r.nn, shown(r.nn)) : []);
-    var tr = h("tr", {class: "rv-r"}, [h("td", {text: "S" + r.nn}), h("td", {text: r.title}), h("td", {text: r.head}), h("td", {text: r.issue}), h("td", {text: r.conn}), h("td", {text: ngwarn(c) || "指摘なし"}), h("td", {text: P[r.nn] && HUM.length ? "確認済み " + (HUM.length - unchecked(r.nn).length) + "/" + HUM.length : "・"})]);
+    var tr = h("tr", {class: "rv-r"}, [h("td", {text: "S" + r.nn}), h("td", {text: r.title}), h("td", {text: r.head}), h("td", {text: r.issue}), h("td", {text: r.conn}), h("td", {text: ngwarn(c) || "指摘なし"}), h("td", {text: P[r.nn] && HUM.length ? "確認済み " + (confirmed(r.nn) ? HUM.length : 0) + "/" + HUM.length : "・"})]);
     if (P[r.nn]) tr.addEventListener("click", function () { goPage(r.nn); });
     body.appendChild(tr);
   });
@@ -797,10 +733,6 @@ function payload() {
     if (s.pick || s.status || s.comment.trim() || INIT[nn]) {
       pages[nn] = {pick: s.pick, status: s.status || "saved", comment: s.comment.trim()};
       if (s.status === "approved" && s.fr) pages[nn].fr = s.fr;  // 承認したときに見ていた断片の指紋（承認のページだけ）
-    }
-    if (Object.keys(s.checks).length) {  // 人の確認が 1 つでもあるページだけ（なければ従来の形）
-      pages[nn] = pages[nn] || {pick: s.pick, status: "saved", comment: ""};
-      pages[nn].checks = cleanChecks(s.checks);
     }
     if (Object.keys(s.edits).length) {  // 編集のあるページだけ（なければ従来の形）。編集は承認を外す
       pages[nn] = pages[nn] || {pick: s.pick, status: "saved", comment: ""};

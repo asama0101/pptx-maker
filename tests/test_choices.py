@@ -222,3 +222,29 @@ def test_resolve_unknown_slide_is_error(tmp_path):
 
 def test_read_state_is_empty_without_choices_folder(tmp_path):
     assert choices.read_state(tmp_path) == {}
+
+
+# 人の確認（checks）は廃止した。承認から導くので、選択には持たない。
+CHECKS = {"R32": True, "R33": True, "R34": True}
+
+
+def test_import_accepts_checks_but_does_not_store_them(tmp_path):
+    pages = {"01": {"pick": "R1", "status": "saved", "comment": "", "checks": CHECKS}}
+    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) == []
+    assert "checks" not in json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
+
+
+def test_import_does_not_reject_malformed_checks(tmp_path):
+    pages = {"01": {"pick": "R1", "status": "saved", "comment": "", "checks": "未確認"}}
+    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) == []
+
+
+def test_load_ignores_checks_left_in_old_files(tmp_path):
+    _put(tmp_path, "01.json", {"comment": "", "pick": "R1", "status": "approved", "checks": CHECKS})
+    assert choices.load(tmp_path) == {"01": {"pick": "R1", "comment": "", "status": "approved"}}
+
+
+def test_resolve_does_not_keep_checks(tmp_path):
+    _put(tmp_path, "01.json", {"comment": "直す", "pick": "R2", "status": "approved", "checks": CHECKS})
+    assert choices.resolve(tmp_path, ["01"]) == ["01"]
+    assert "checks" not in json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
