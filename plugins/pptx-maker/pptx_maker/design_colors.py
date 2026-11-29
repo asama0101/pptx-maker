@@ -65,8 +65,3 @@ def set_colors(work: Path, accent: str, emphasis: list[str]) -> None:
         else:
             text = text.rstrip("\n") + f"\n- {key}: {val}\n"
     path.write_text(text, encoding="utf-8", newline="\n")
-
-
-def chromatic_budget(p: theme.Palette) -> list[str]:
-    """検査用。基調色と強調色の #RRGGBB の並び。"""
-    return [p.accent, p.emphasis, *p.emphasis_extra]

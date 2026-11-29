@@ -15,8 +15,6 @@ def test_reads_accent_and_emphasis_from_design_md(tmp_path):
     p = design_colors.load(work, {})
     assert p.accent == "#1F3A5F"
     assert p.emphasis == "#B85A0B"
-    budget = design_colors.chromatic_budget(p)
-    assert {"#1F3A5F", "#B85A0B", "#0B6E99"} <= set(budget)
 
 
 def test_old_cfg_color_is_used_when_design_has_no_colors(tmp_path):

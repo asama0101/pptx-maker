@@ -449,18 +449,6 @@ def cmd_lint_script(args) -> int:
     return 1 if problems else 0
 
 
-def cmd_rule_report(args) -> int:
-    from . import consulting
-
-    work = paths.resolve_work(args.workdir)
-    try:
-        print(json.dumps(consulting.evaluate(work), ensure_ascii=False, indent=2))
-    except ValueError as e:
-        print(f"エラー: {e}", file=sys.stderr)
-        return 2
-    return 0
-
-
 def _reports_errors(fn):
     """入力の不備（ValueError・OSError）を、`エラー: …` と終了コード 2 にするコマンドの飾り。"""
 
@@ -660,9 +648,6 @@ def main(argv: list[str]) -> int:
     p = sub.add_parser("lint-script")
     p.add_argument("script")
     p.set_defaults(fn=cmd_lint_script)
-    p = sub.add_parser("rule-report", help="鉄板ルールの検査結果を JSON で出す（案の選択ページと自己確認が使う）")
-    p.add_argument("workdir")
-    p.set_defaults(fn=cmd_rule_report)
     p = sub.add_parser(
         "rule",
         help="ルールの一覧（list）と、追加・編集・無効化などの適用（apply）。保存先は --data の rules/custom.json",

@@ -252,16 +252,6 @@ def test_rule_report_古い原稿では論点の項目を出さない(tmp_path):
     assert not [x for x in r["pages"]["02"]["deck_rules"] if x["rule"] in {"R06", "R12", "R16"}]
 
 
-def test_rule_report_コマンドが_JSON_を出す(tmp_path, capsys):
-    work = _work(tmp_path / "out" / ".pptx-maker-source" / "deck", _deck("- 論点: ①\n"), None, _slides())
-    assert cli.main(["rule-report", str(work)]) == 0
-    assert set(json.loads(capsys.readouterr().out)) == {"rules", "deck", "pages", "human"}
-
-
-def test_rule_report_script_md_がなければ終了コード2(tmp_path):
-    assert cli.main(["rule-report", str(tmp_path)]) == 2
-
-
 # --- 文書（references/consulting-rules.md）と登録簿の一致 ---
 
 _DOC = Path(__file__).resolve().parents[1] / "plugins" / "pptx-maker" / "references" / "consulting-rules.md"

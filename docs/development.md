@@ -62,7 +62,6 @@ LibreOffice と Playwright MCP は使わない。依存のハッシュ固定は�
 | `review-page <元データ>` | 案を選ぶ `review.html` を作る（ローカルのブラウザで開く。ローカルの画像は data URI に埋め込む。12 MiB まで。`--no-measure` で案を測らない） |
 | `choices-import <元データ> --file …` / `choices-resolve <元データ> <NN>…` | ページがコピーした選択結果の取り込み（`base`・`check` が合わなければ全件エラーで何も書かない）/ コメントに応えたページのコメントを空にし、承認済みなら `saved` に戻す。そのページの AI 判定の記録も消す |
 | `rule list [--kind …] [--all]` / `rule apply --file ops.json [--dry-run]` | 有効なルールの一覧 / 追加・編集・無効化などの適用（全部検証してから書く。保存先は置き場の `rules/custom.json`。対話は `/pptx-maker:rules`） |
-| `rule-report <元データ>` | 鉄板ルールの検査結果を JSON で出す |
 | `rule-review-import` / `rule-review-list` / `rule-review-clear` | AI 判定を作業フォルダの `rule-review.json` に記録する / 記録を見る / 消す（`--rule`・`--page` で絞る） |
 | `finalize <元データ> --choices <dir>` | 全ページ承認済みの選択結果から `final.html` を作る（`<dir>` は `choices/` の親）。有効な AI ルールの判定が未記録（`pending`）だと、承認が済んでいても終了コード 2 で止まる（`rule-review-import` で記録するか、`/pptx-maker:rules` で無効にする。原稿のスライドに断片がないときも止まる。承認のあとで断片が変わったときと、承認の記録に断片の指紋がない旧形式のときも止まるので、`review-page` をやり直して承認し直す。断片がないスライドの検査は `script.md` がなければ行わない。指紋の検査は `script.md` がなくても動く） |
 | `check <final.html>` | 体裁を検査する |
