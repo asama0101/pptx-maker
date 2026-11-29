@@ -68,6 +68,14 @@ def test_final_html_has_no_review_markup(work, tmp_path):
     assert not (work / "final-review.html").exists()
 
 
+def test_final_html_は_LF_で書かれる(work, tmp_path):
+    ch = tmp_path / "ch"
+    _choice(work, ch, "01")
+    _choice(work, ch, "02", "R1")
+    finalize.finalize(work, ch)
+    assert b"\r\n" not in (work / "final.html").read_bytes()
+
+
 def test_unapproved_stops(work, tmp_path):
     ch = tmp_path / "ch"
     _choice(work, ch, "01")
