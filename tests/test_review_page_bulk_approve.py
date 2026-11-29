@@ -42,9 +42,9 @@ def _pick(pg, nn, k="R1"):
     pg.click(f"#pg-{nn} .rvthumb[data-k='{k}']")
 
 
-def _check_all(pg, nn):
-    for r in ("R32", "R33", "R34"):
-        pg.check(f"#pg-{nn} .rv-hc[data-rule='{r}'] input")
+def _confirm_deck(pg):
+    pg.click("#rv-deck-btn")
+    pg.click("#rv-deck-ok")
 
 
 @pytest.mark.slow
@@ -67,7 +67,7 @@ def test_bulk_は条件を満たすページだけ承認し理由を出す(page)
 def test_bulk_はコメントのあるページを承認しない(page):
     _pick(page, "01")
     _pick(page, "02")
-    _check_all(page, "02")
+    _confirm_deck(page)
     page.fill("#pg-01 .rvta", "直してください")
     page.click("#rv-bulk")
     assert _state(page, "01") != "承認済み"
@@ -82,7 +82,7 @@ def test_bulk_はコメントのあるページを承認しない(page):
 def test_bulk_の承認は_fr_つきで_choices_import_を通る(page, tmp_path):
     _pick(page, "01", "R2")
     _pick(page, "02")
-    _check_all(page, "02")
+    _confirm_deck(page)
     page.click("#rv-bulk")
     page.click("#share")
     page.wait_for_function("window.__copied")
@@ -103,3 +103,14 @@ def test_bulk_は承認済みのページを変えず_取り消しも効く(page
     assert _state(page, "01") == "承認済み"
     page.click("#pg-01 [data-act='undo']")
     assert _state(page, "01") != "承認済み"
+
+
+@pytest.mark.slow
+def test_確認_1_回と一括承認_1_回で_案を選んだ全ページが承認される(page):
+    for nn in ("01", "02", "03"):
+        _pick(page, nn)
+    _confirm_deck(page)
+    page.click("#rv-bulk")
+    assert [_state(page, nn) for nn in ("01", "02", "03")] == ["承認済み"] * 3
+    assert "承認 3 件" in page.text_content("#rv-bulk-msg")
+    assert page.errors == []

@@ -61,6 +61,7 @@ _SUBCOMMANDS = {
         "choices-import *",
         "choices-resolve *",
         "finalize *",
+        "check *",
         "build *",
         "clean *",
     ],
@@ -77,7 +78,10 @@ _SUBCOMMANDS = {
 # スキルごとに許す Read（プラグインの references・見本の読み取りだけ。`Read(*)` のような広い許可は書かない）
 _READS = {"create": ["references/*", "assets/*"]}
 # スキルごとに許す MCP ツール（案の選択ページを Playwright で開いて、渡された内容を読む 2 つだけ）
-_MCP = {"create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"]}
+_MCP = {
+    "create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"],
+    "doctor": ["mcp__playwright__browser_navigate"],  # file:// を開けるかの確認だけ
+}
 
 
 @pytest.mark.parametrize("name", SKILL_NAMES)
@@ -258,7 +262,7 @@ def test_create_に絵を描いて見せてコメントで直す手順の語が�
     assert word in skill_text("create")
 
 
-@pytest.mark.parametrize("word", ["NW 構成図", "トラフィックフロー", "障害動作", "自己紹介", "marker", "viewBox"])
+@pytest.mark.parametrize("word", ["NW 構成図", "トラフィックフロー", "障害動作", "marker", "viewBox"])
 def test_picture_craft_に絵の作法の語が書いてある(word):
     assert word in read(PKG / "references" / "picture-craft.md")
 
@@ -517,6 +521,78 @@ def test_create_は取り込んだあと_作り直して開き直してから待
 
 def test_create_は評価できる待ちの関数をそのまま書く():
     """ページの CSP は unsafe-eval を許さない。文字列の述語（wait_for_function）は使えず、Promise の関数を渡す。"""
-    t = skill_text("create")
-    for word in ("new Promise", "setTimeout", "100000", "window.__handoff"):
+    # SKILL.md の字数のため、関数は review-flow.md の「待ちの関数」に置く
+    t = read(PKG / "references" / "review-flow.md")
+    for word in ("## 待ちの関数", "new Promise", "setTimeout", "100000", "window.__handoff"):
+        assert word in t, word
+    assert "待ちの関数" in skill_text("create")
+
+
+# --- 手順ごとの「目的:」（共通ルール B5）---
+_PURPOSE_SKILLS = ("create", "doctor", "template", "rules")
+
+
+@pytest.mark.parametrize("name", _PURPOSE_SKILLS)
+def test_手順の見出しの直後に目的の行がある(name):
+    lines = skill_text(name).splitlines()
+    # `### 手順N`、`## N. `、`## 4.1 `・`### 5.1 `（create の小数の章）
+    heads = [i for i, x in enumerate(lines) if re.match(r"#{2,3} (?:手順\d+|\d+(?:\.\d+)?[. ])", x)]
+    if name == "create":
+        assert len(heads) == 10, [lines[i] for i in heads]  # 0〜6 章と 4.1・5.1・6.1
+    assert heads, f"{name}: 手順の見出しがない"
+    bad = [lines[i] for i in heads if not lines[i + 1].startswith("目的:")]
+    assert bad == []
+
+
+def test_doctor_は_playwright_mcp_を_file_で開けるか確かめる():
+    t = skill_text("doctor")
+    words = ("Playwright MCP", "browser_navigate", "file://", "[任意] Playwright MCP", "README の導入方法")
+    for word in (*words, "ToolSearch", "select:mcp__playwright__browser_navigate"):
+        assert word in t, word
+    # 出力の順: run.py doctor の行の後、バージョンの [情報] の行の前
+    assert t.index("### 手順1") < t.index("### 手順2: Playwright MCP") < t.index("### 手順3")
+
+
+def test_readme_は_playwright_mcp_の登録コマンドを_版を固定して書く():
+    t = read(REPO / "README.md")
+    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --allow-unrestricted-file-access" in t
+    assert "--output-dir" in t
+    assert "Node.js" in t
+
+
+def test_word_の入力は_docx_スキルで読むと書く():
+    assert "anthropic-skills:docx" in read(PKG / "references" / "design-script.md")
+    assert "anthropic-skills:docx" in read(REPO / "README.md")
+
+
+def test_機械のルールの無効化が表示にだけ効くと書く():
+    for t in (read(REPO / "README.md"), skill_text("rules")):
+        for word in ("lint-script", "build", "無効"):
+            assert word in t, word
+
+
+@pytest.mark.parametrize("name", SKILL_NAMES)
+def test_skill_md_の本文は_500_行_6000_字以内(name):
+    """共通ルール B6。圧縮後に再添付されるのは先頭だけなので、本文（frontmatter を除く）を収める。"""
+    body = re.sub(r"\A---\n.*?\n---\n", "", skill_text(name), count=1, flags=re.S)
+    assert len(body.splitlines()) <= 500
+    assert len(body) <= 6000, len(body)
+
+
+def test_html_rules_に案の検査_check_の小節がある():
+    t = read(PKG / "references" / "html-rules.md")
+    for word in ("案の検査（check）", "--workdir", "3 回"):
+        assert word in t, word
+
+
+def test_design_script_に続きから再開する節がある():
+    t = read(PKG / "references" / "design-script.md")
+    for word in ("続きから再開する", "init-overwrite", "見た目が変わっている可能性", "choices-import"):
+        assert word in t, word
+    assert "続きから" in skill_text("create")
+
+
+def test_check_rules_に完了後の片付けの節がある():
+    t = read(PKG / "references" / "check-rules.md")
+    for word in ("完了後の片付け", ".pptx-maker-source", "Claude は消さない"):
         assert word in t, word

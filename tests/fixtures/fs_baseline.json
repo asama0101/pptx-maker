@@ -5,14 +5,15 @@
  "charts/pie.html": {},
  "charts/stacked.html": {},
  "charts/waterfall.html": {},
+ "diagrams/timeline.html": {},
  "layouts/closing.html": {},
  "layouts/cover.html": {},
  "layouts/text.html": {},
  "pictures/annotate.html": {},
  "pictures/failure.html": {},
  "pictures/network.html": {},
- "pictures/self-intro.html": {},
  "pictures/traffic-flow.html": {},
  "tables/actions.html": {},
+ "tables/gantt.html": {},
  "tables/options.html": {}
 }

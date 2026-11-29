@@ -1,0 +1,89 @@
+<!-- 用途: 工程表（ガント）。計画書・提案書で、作業ごとの期間と山場を 1 枚で見せる。行＝作業、列＝月。期間のセルを背景色で塗る（PowerPoint ではセルの塗りを変えるだけで期間を直せる）。
+     見出しの行は基調色の面に白い文字。期間は基調色、山場の行だけ強調色（目立たせたい点だけ）。文字は表の中の下限（14pt）以上。判断を求める型ではないので、メッセージボックスは置かず、注釈の末尾を「→ 含意」で締める。
+     差し替える所: チャートタイトル（計画の名前・期間）・作業の行（名前と、塗るセル）・月の列・注釈。 -->
+<section class="slide" data-layout="table" data-type="gantt">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px">移行の工程表</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;line-height:1.35">48拠点の展開は8〜10月に集中するので、調達は7月までに発注を終える必要がある</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px">SD-WAN移行の工程（2027年4〜11月、強調色＝山場の拠点展開）</div>
+  <table class="pp-table" data-note="行＝作業、列＝月。期間のセルを塗る（PowerPoint では塗りを変えるだけで直せる）。山場の行だけ強調色" style="left:64px;top:224px;width:1152px;font-size:var(--fs-body);line-height:1.25">
+    <tr style="height:38px">
+      <td style="width:288px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">作業</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">4月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">5月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">6月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">7月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">8月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">9月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">10月</td>
+      <td style="width:108px;padding:4px 10px;background:var(--accent);color:#FFFFFF;font-weight:700;border:1px solid #FFFFFF">11月</td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700">要件定義</td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700">設計・機器選定</td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700">調達・納期</td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700;background:var(--bg-soft)">48拠点への展開</td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--emphasis)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--emphasis)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--emphasis)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700">切替・旧回線の解約</td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+    </tr>
+    <tr style="height:52px">
+      <td style="padding:4px 10px;border:1px solid var(--line);font-weight:700">運用移行・教育</td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+      <td style="padding:4px 4px;border:1px solid var(--line);background:var(--accent)"></td>
+    </tr>
+  </table>
+  <div class="pp-text" data-part="注釈" data-note="注：前提と、工程から言える含意" data-role="caption" style="left:64px;top:598px;width:1152px;height:42px;line-height:1.3">注: 期間は月単位の計画値。拠点展開は1か月あたり約16拠点を想定<br>→ 調達が1か月遅れると、旧回線の契約更新（11月末）に間に合わない</div>
+</section>

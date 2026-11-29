@@ -6,7 +6,7 @@
 /pptx-maker:create 新サーバー導入の稟議資料を作って
 ```
 
-<img src="docs/images/overview.svg" width="800" alt="全体像。左の素材（テーマ・メモ・文書・データ・Markdown 原稿・PPTX・自分のテンプレート）をチャットで渡すと、中央の案を見比べて選ぶ段階（1 スライドに 3〜4 案、選択と承認、鉄板ルール 35 件の検査結果）を経て、右の PPTX（図形・文字・表・PowerPoint のグラフ。型にない図は画像）になる。">
+<img src="docs/images/overview.svg" width="800" alt="全体像。左の素材（テーマ・メモ・文書・データ・Markdown 原稿・PPTX・自分のテンプレート）をチャットで渡すと、中央の案を見比べて選ぶ段階（1 スライドに 2〜4 案、選択と承認、鉄板ルール 35 件の検査結果）を経て、右の PPTX（図形・文字・表・PowerPoint のグラフ。型にない図は画像）になる。">
 
 ## 機能
 
@@ -33,7 +33,8 @@ Claude Code で打つコマンドは、次の 4 つ。文章で頼んでも起�
 - Windows、Claude Code、Microsoft PowerPoint（最終確認と、作成後の直しに使う）
 - Python 3.12 以上（`venv` と `ensurepip` 付き。`python` が PATH にあること）
 - ネットワーク接続（初回に、Python のライブラリとブラウザ（Chromium。数百 MB）を取得する）
-- Excel・PDF を素材にするとき: `anthropic-skills:xlsx`・`anthropic-skills:pdf` が使えること
+- Excel・PDF・Word を素材にするとき: `anthropic-skills:xlsx`・`anthropic-skills:pdf`・`anthropic-skills:docx` が使えること
+- Node.js（`npx` で Playwright MCP を動かす。推奨。なくても、案の選択は貼り付けで進められる）
 - 推奨: BIZ UDPゴシック（なければ、PowerPoint で文字の折り返しがずれることがある）
 
 Claude Code で、次の 3 つを順に実行する。`/` を入力して、候補に `pptx-maker:create` が出れば完了。初回の `/pptx-maker:create` は、環境を診断し、ライブラリと Chromium がなければ取得の承認を求める。
@@ -43,6 +44,18 @@ Claude Code で、次の 3 つを順に実行する。`/` を入力して、候�
 /plugin install pptx-maker@pptx-maker
 /reload-plugins
 ```
+
+Playwright MCP を登録する（推奨）。create が案の選択ページを開き、選択結果を受け取るのに使う。Git Bash で実行する。
+
+> **警告:** `--allow-unrestricted-file-access` を付けると、このブラウザはパソコン内のどのファイルも `file://` で開ける。信頼できないページを開くブラウザと同じものを使うときは注意する。版を固定しているのは、最新の外部コードを無制限の権限で動かさないため。
+>
+> **削除の警告:** すでに `playwright` を登録していると、上書きされない。先に `claude mcp get playwright` で設定を控え、`claude mcp remove playwright --scope user` で削除してから登録する。元の設定は消えるので、戻すときは控えた内容で `claude mcp add` を実行する。別のスコープで登録済みなら、そのスコープで削除する。
+
+```bash
+claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --allow-unrestricted-file-access --output-dir "$(python -c 'import tempfile; print(tempfile.gettempdir())')/playwright-mcp"
+```
+
+登録したら、Claude Code を再起動する。動作を確かめた版は 0.0.84。ほかの版でも動くことがあるが、確かめていない。`--allow-unrestricted-file-access` がなくても、案の選択ページは既定のブラウザで開いてもらい、貼り付けで進められる。
 
 ライブラリは、専用のフォルダ（`~/.claude/plugins/data/pptx-maker-<マーケットプレイス名>/`）に入る。パソコンの Python は変わらない。
 
@@ -69,7 +82,7 @@ Claude Code で `/pptx-maker:create 稟議資料を作って` のように、コ
 
 案は、案の選択ページで選ぶ（Claude が Playwright のブラウザで開く）。案を選んでコメントのないページは、上の「選択済みを一括承認」でまとめて承認できる。選び終えたら「Claude に渡す」を押すと、Claude が自動で受け取る。Playwright が使えないときは、既定のブラウザで開いてもらい、コピーされた内容を、ページを閉じる前にチャットへ貼り付ける。Claude が案の選択ページを作り直したら、開き直して承認する。作業フォルダは、出力先の `.pptx-maker-source/`（名前がドットで始まる）に作られる。
 
-<img src="docs/images/review-page.png" width="800" alt="案の選択ページの 1 スライド分と、操作の順。上に選んだ案が大きく出る。1 その下の 3 つの案の縮小から案を選ぶ。2 コメント欄に直したい点を書く。3 人が確認する項目にチェックを入れる。4「承認」ボタンを押す。">
+<img src="docs/images/review-page.png" width="800" alt="案の選択ページの 1 スライド分と、操作の順。上に選んだ案が大きく出る。1 その下の案の縮小（2〜4 案）から案を選ぶ。2 コメント欄に直したい点を書く。3 上の帯の「資料全体の確認」で、人が確認する項目をまとめて確認する。4「承認」ボタンを押す。">
 
 ### できあがるもの
 
@@ -87,7 +100,7 @@ Claude Code で `/pptx-maker:create 稟議資料を作って` のように、コ
 | フッター | 左下に入れる文言。作成の最初に伝える |
 | テンプレート | `/pptx-maker:template` で登録すると、作成時に名前で選べる |
 | 題・リードの文字 | 既定は題 37px・リード 27px で、元データの `rules.json` で変えられる |
-| 鉄板ルール | `/pptx-maker:rules` で、追加・編集・無効化できる |
+| 鉄板ルール | `/pptx-maker:rules` で、追加・編集・無効化できる。無効にした機械のルールは、案の選択ページの表示から消える。原稿の検査（`lint-script`）と書き出し（`build`）の検査は、無効にしても動く |
 | `PPTX_MAKER_HOME` | ライブラリとテンプレートの置き場を指定する環境変数。通常は不要 |
 
 テンプレートの条件と文字の下限は、[docs/usage.md](docs/usage.md#設定の補足) にある。
