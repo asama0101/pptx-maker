@@ -61,5 +61,5 @@ def finalize(work: Path, choices_dir: Path, home=None) -> Path:
         raise ValueError("\n".join(problems))
     body = "\n".join(picked[nn] for nn in sorted(picked))
     out = work / "final.html"
-    out.write_text(HEAD.format(title=_html.escape(paths.deck_name(work))) + body + "</body></html>", encoding="utf-8")
+    paths.write_text(out, HEAD.format(title=_html.escape(paths.deck_name(work))) + body + "</body></html>")
     return out
