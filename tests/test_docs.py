@@ -258,7 +258,7 @@ def test_create_に絵を描いて見せてコメントで直す手順の語が�
     assert word in skill_text("create")
 
 
-@pytest.mark.parametrize("word", ["NW 構成図", "トラフィックフロー", "障害動作", "自己紹介", "marker", "viewBox"])
+@pytest.mark.parametrize("word", ["NW 構成図", "トラフィックフロー", "障害動作", "marker", "viewBox"])
 def test_picture_craft_に絵の作法の語が書いてある(word):
     assert word in read(PKG / "references" / "picture-craft.md")
 

@@ -20,7 +20,7 @@ def test_every_kept_fragment_passes_check(tmp_path):
     initdir.init(base)
     work = paths.resolve_work(base)
     info = template.TemplateInfo.from_dict(json.loads((work / "template.json").read_text(encoding="utf-8"))["info"])
-    assert len(KEPT) == 16
+    assert len(KEPT) == 15
     bad = []
     for f in KEPT:
         (work / "final.html").write_text(
