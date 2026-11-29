@@ -326,3 +326,14 @@ def test_page_rules_table_has_judge_column_and_fix_button_for_ai(page):
     assert "AI" in row.text_content()
     assert row.locator("button").count() == 1
     assert "判定者" in page.text_content("#pg-02 .rv-prules thead")
+
+
+@pytest.mark.slow
+def test_comment_only_page_is_in_json_with_null_pick_and_imports(page, tmp_path):
+    page.fill("#pg-02 .rvta", "数字を直してください")
+    j = _share(page)
+    assert j["pages"]["02"] == {"pick": None, "status": "saved", "comment": "数字を直してください"}
+    f = tmp_path / "paste.txt"
+    f.write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+    assert cli.entry(["choices-import", str(page.work), "--file", str(f)]) == 0
+    assert choices.load(page.work)["02"]["pick"] is None

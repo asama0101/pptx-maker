@@ -51,3 +51,29 @@ def test_icons_referenced_exist():
     assert refs - names == set()
     listed = set(re.findall(r"^\| `([a-z-]+)` \|", (PKG / "references" / "icons.md").read_text(encoding="utf-8"), re.M))
     assert listed == names
+
+
+@pytest.mark.slow
+def test_gantt_and_timeline_build_into_pptx_without_pictures(tmp_path, capsys):
+    """断片単体の check では出ない検査（colorContrast など）も、build で通る。PowerPoint で直せる部品だけで作る。"""
+    from pptx import Presentation
+    from pptx_maker import cli
+
+    from tests._flow import finalize_all, write_slide
+
+    base = tmp_path / "out" / ".pptx-maker-source" / "demo"
+    assert cli.main(["init", str(base)]) == 0
+    work = paths.resolve_work(base)
+    for i, name in enumerate(["tables/gantt", "diagrams/timeline"], 1):
+        write_slide(work / "slides", f"{i:02d}", (COMP / f"{name}.html").read_text(encoding="utf-8"))
+    assert finalize_all(work) == 0
+    capsys.readouterr()
+    rc = cli.main(["build", str(base)])
+    result = json.loads(capsys.readouterr().out)
+    assert rc == 0, result["violations"]
+    assert result["violations"] == []
+    prs = Presentation(str(base.parent.parent / "demo.pptx"))
+    kinds = [{sh.shape_type for sh in s.shapes} for s in prs.slides]
+    assert 19 in kinds[0]  # 工程表は表（MSO_SHAPE_TYPE.TABLE）
+    assert 9 in kinds[1]  # 時系列は線（MSO_SHAPE_TYPE.LINE）
+    assert all(13 not in k for k in kinds)  # 画像（PICTURE）は使わない

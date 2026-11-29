@@ -535,7 +535,10 @@ _PURPOSE_SKILLS = ("create", "doctor", "template", "rules")
 @pytest.mark.parametrize("name", _PURPOSE_SKILLS)
 def test_手順の見出しの直後に目的の行がある(name):
     lines = skill_text(name).splitlines()
-    heads = [i for i, x in enumerate(lines) if re.match(r"### 手順\d+|## \d+\. ", x)]
+    # `### 手順N`、`## N. `、`## 4.1 `・`### 5.1 `（create の小数の章）
+    heads = [i for i, x in enumerate(lines) if re.match(r"#{2,3} (?:手順\d+|\d+(?:\.\d+)?[. ])", x)]
+    if name == "create":
+        assert len(heads) == 10, [lines[i] for i in heads]  # 0〜6 章と 4.1・5.1・6.1
     assert heads, f"{name}: 手順の見出しがない"
     bad = [lines[i] for i in heads if not lines[i + 1].startswith("目的:")]
     assert bad == []
@@ -543,7 +546,8 @@ def test_手順の見出しの直後に目的の行がある(name):
 
 def test_doctor_は_playwright_mcp_を_file_で開けるか確かめる():
     t = skill_text("doctor")
-    for word in ("Playwright MCP", "browser_navigate", "file://", "[任意] Playwright MCP", "README の導入方法"):
+    words = ("Playwright MCP", "browser_navigate", "file://", "[任意] Playwright MCP", "README の導入方法")
+    for word in (*words, "ToolSearch", "select:mcp__playwright__browser_navigate"):
         assert word in t, word
     # 出力の順: run.py doctor の行の後、バージョンの [情報] の行の前
     assert t.index("### 手順1") < t.index("### 手順2: Playwright MCP") < t.index("### 手順3")

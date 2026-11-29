@@ -37,7 +37,9 @@ pptx-maker が動く環境（専用の仮想環境・ライブラリ・chromium�
 ### 手順2: Playwright MCP を確認する
 目的: create が案の選択ページを開く手段（Playwright MCP）があるかを確認する。
 
-`browser_navigate` で `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` を `file://` の URL（`\` を `/` にし、各部分をパーセントエンコードする）で開く。結果の行は、手順1 の出力の行の後、`[情報]` のバージョンの行の前に出す。
+`browser_navigate` が呼べなければ、「ツールがない」と判断する前に、ToolSearch（遅延読み込みのツールを探すツール）で `select:mcp__playwright__browser_navigate` を 1 回だけ読み込む。それでも見つからないときだけ「ツールがない」とする。
+
+読み込めたら、`browser_navigate` で `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` を `file://` の URL（`\` を `/` にし、各部分をパーセントエンコードする）で開く。結果の行は、手順1 の出力の行の後、`[情報]` のバージョンの行の前に出す。ここで確かめるのは、プラグイン内のファイルを開けることだけで、利用者の出力先のフォルダを開けることまでは確かめない。
 - 開けた: `[OK] Playwright MCP: file:// を開けます`
 - ツールがない・開けない: `[任意] Playwright MCP: <理由>` と、次の行に `  → README の導入方法の登録コマンドを実行し、Claude Code を開き直す`。create は貼り付けで進められるので、`[NG]` にしない。
 - 承認されなかった: 確認していないと伝える（`[任意]` にしない）。
