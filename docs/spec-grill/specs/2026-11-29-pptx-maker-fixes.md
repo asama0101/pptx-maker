@@ -302,6 +302,8 @@
 
 **現状**: README.md:70 の使い方にだけ Playwright が出る。`docs/development.md:16` は「LibreOffice と Playwright MCP は使わない」と書くが、create は `mcp__playwright__browser_navigate`・`browser_evaluate` を事前承認している（`SKILL.md:6`）。
 
+**固定する範囲**（利用者の決定。コメントで再検討を求め、確かめて決めた）: 固定するのは登録コマンドだけ。利用は固定しない。確かめた事実: create は `browser_navigate` と `browser_evaluate` を使うだけで、MCP の版を見ない。MCP がなければ、`review-page` の出力のパスを利用者に示し、貼り付けで進む（create/SKILL.md:96-97）。別の版を登録済みでも、create・doctor は止まらない。README に「動作を確かめた版は 0.0.84。ほかの版でも動くことがあるが、確かめていない」と 1 文を足す。doctor に版の確認は足さない（MCP の版を取る手段がない）。html-report の項目 2 も同じ扱い。
+
 **変更内容**
 
 - README.md の導入方法: 前提に「Node.js（`npx` で Playwright MCP を動かす。推奨）」を足す（A3）。インストールの 3 コマンドの後に「Playwright MCP を登録する」を足し、grill-spec の README.md:44〜48 の警告 2 つと登録コマンドを写す。版は `0.0.84`（`npm view @playwright/mcp@0.0.84 version` が `0.0.84` を返すことを確認済み）。`--allow-unrestricted-file-access` は、`review.html` を `file://` で開くために要る。なくても、貼り付けで進められる（SKILL.md の「開けないとき」）と書く。
@@ -592,7 +594,7 @@ P1〜P3 は項目 13 の見送りで欠番である。期限は、関係する�
 
 | 項目 | 理由 |
 |---|---|
-| review-page の自動起動と Chrome の優先の削除 | 決定の一覧で「見送り」。create は常に `--no-open` を付けるので実害がなく、`--no-open` は残る |
+| review-page の自動起動と Chrome の優先の削除 | 決定の一覧で「見送り」。create は常に `--no-open` を付けるので実害がなく、`--no-open` は残る。利用者のコメント（作り直せるなら削除してよい）を受けて再確認し、「削除しない」を選んだ（直接 `review-page` を使う人の手間が増えるため）。作り直し（`review.html` の再生成）は、選択が `choices/` に残るので可能 |
 | 英語の資料は作れないことの明記 | 決定の一覧で「見送り」 |
 | 発表者ノートの出力 | 決定の一覧で「見送り」。選択ページにノートの表示がないと、利用者は見ていない文を承認することになる |
 | AI 判定の関門を表示だけにする | 決定の一覧は「関門を残す」（決定 7）。`finalize` が必須の AI ルールの判定を保証する唯一の箇所 |
