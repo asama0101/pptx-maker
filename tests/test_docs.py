@@ -643,3 +643,23 @@ def test_create_の_description_は_edit_を指し_編集禁止の旧い文言�
     desc = re.search(r"^description: (.+)$", head, re.M).group(1)
     assert "/pptx-maker:edit" in desc
     assert "既存の PPTX の編集には使わない" not in desc
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        PKG / "references" / "html-rules.md",
+        PKG / "references" / "picture-craft.md",
+        PKG / "skills" / "create" / "SKILL.md",
+        PKG / "skills" / "edit" / "SKILL.md",
+    ],
+    ids=lambda p: rel(p),
+)
+def test_グラフは絵で描かない規則が書いてある(path):
+    assert "グラフは `data-chart` で書き、絵（SVG）で描かない" in path.read_text(encoding="utf-8")
+
+
+def test_対応外のグラフ種類は置き換える旨が書いてある():
+    text = (PKG / "references" / "html-rules.md").read_text(encoding="utf-8")
+    for word in ["近い種類", "表", "利用者に選んでもらう"]:
+        assert word in text

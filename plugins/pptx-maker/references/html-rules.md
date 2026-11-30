@@ -20,7 +20,7 @@
 - 画像はアイコン（`icons/<名前>-<accent|emphasis|white|gray>.svg`。名前は、同じ 3 章で読むアイコン一覧にあるものだけ。`alt` と `data-role="icon"` が必須。写真は `data-role="photo"`、ロゴは `data-role="logo"`）と利用者の写真だけ。書き方: `<img class="pp-image" src="icons/alert-accent.svg" alt="警告" data-role="icon" style="left;top;width;height">`。`alt` と `data-role` は Claude が守る規則で、検査はしない。
 - 重ねる図（ベン図など）は、重なる要素の両方に `data-overlap`。
 - 絵（`pp-picture`）: 型に当てはまらない図（NW 構成図・トラフィックフロー・障害動作・画面への注釈）は、`<div class="pp-picture" data-alt="…" style="left;top;width;height"><svg viewBox="0 0 幅 高さ">…</svg></div>` と書く。`build` が絵の範囲だけを透過・3 倍の PNG にして、1 枚の画像として貼る（**絵の中身は PowerPoint で直せない**。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字）。`data-alt`（絵の内容 1〜2 文）は必須（Claude が守る規則で、検査はしない）。絵の中の色は `sv-f-*`（塗り）・`sv-s-*`（線）のクラスか `var(--…)` だけ、文字は 20px 以上（注記は絵の外の `caption` に書く）。絵の内部の色・文字の大きさ・重なりは検査されないので、自分で守る。絵全体とほかの部品の重なり・本文領域外は検査される。書き方・部品・図の種類ごとの作法は、絵を描くときに読む絵の作法。
-- グラフ: `data-chart='{"type":"bar|barh|line|pie|stacked|waterfall","categories":[…],"series":[{"name":"…","values":[…]}],"highlight":番号,"fmt":"#,##0","totals":[…],"axis":{"min":0,"max":600,"major":150}}'`。`axis`（任意）は値の軸の最小・最大・目盛の間隔を固定する。省くと自動。小グラフを並べるときは、全パネルに同じ `axis` を書く。`highlight` は番号の配列でもよい。`totals`（合計にする項目の番号）は `waterfall` だけ。`gap`（棒の間隔 %。0〜500、既定 60）も書ける。`categories` と各 `series` の `values` は同じ長さの数値の配列にし、`waterfall` の `series` は 1 つだけ。**不備は `check` では検出されず、`build` で初めて止まる**ので、書いたら自分で見直す。ブラウザのプレビューは近似で、実際は PowerPoint のグラフになる。
+- グラフ: `data-chart='{"type":"bar|barh|line|pie|stacked|waterfall","categories":[…],"series":[{"name":"…","values":[…]}],"highlight":番号,"fmt":"#,##0","totals":[…],"axis":{"min":0,"max":600,"major":150}}'`。`axis`（任意）は値の軸の最小・最大・目盛の間隔を固定する。省くと自動。小グラフを並べるときは、全パネルに同じ `axis` を書く。`highlight` は番号の配列でもよい。`totals`（合計にする項目の番号）は `waterfall` だけ。`gap`（棒の間隔 %。0〜500、既定 60）も書ける。`categories` と各 `series` の `values` は同じ長さの数値の配列にし、`waterfall` の `series` は 1 つだけ。**不備は `check` では検出されず、`build` で初めて止まる**ので、書いたら自分で見直す。ブラウザのプレビューは近似で、実際は PowerPoint のグラフになる。グラフは `data-chart` で書き、絵（SVG）で描かない。対応する種類は上の 6 つだけで、増やさない。対応外の種類（散布図・面・ドーナツ・複合など）は、近い種類（例: 散布図は折れ線、ドーナツは円）に置き換えるか、表で示すか、利用者に選んでもらう。
 
 ## 色の規約
 
@@ -59,7 +59,7 @@
 ## 案を書く（create の 3・4 章）
 
 - `NN` はページ番号 2 桁。文言・数字は案の間で同じにする。
-- `assets/components/` の断片は**見本**。写してもよいが、なぞらない（見本の一覧と型の説明は、同じ 3 章で読む）。グラフだけは `data-chart` で書く（ネイティブのグラフにするため）。
+- `assets/components/` の断片は**見本**。写してもよいが、なぞらない（見本の一覧と型の説明は、同じ 3 章で読む）。グラフだけは `data-chart` で書く（ネイティブのグラフにするため。グラフは `data-chart` で書き、絵（SVG）で描かない）。
 - 断片に `<script>`・`<iframe>`・`<meta>`・`<title>`・`<textarea>`・`<style>` 内の `<`・CDATA・`<!-->` 型のコメント・CSS のバックスラッシュと `image(`・`expression(`・`on*=` 属性・外部 URL・`javascript:`・`mailto:`・`tel:` は書かない。コメントや本文でも `<meta` などは書けない（`review-page`・`choices-import`・`finalize` がエラーで止める。当たった語はメッセージに出る）。画像・URL は作業フォルダの相対パスと `#id`、`data:image/` だけ。細則は上の「HTML の書き方」。
 - **絵**: 書き方・4 種の作法・素材の読み方・聞くことは、絵を描くときに読む絵の作法。素材が薄いときは、描く前に `AskUserQuestion` で聞く。図 1 枚だけの依頼も、表紙と絵のページの 2 枚で、この流れで作る。
 - 最低限:
