@@ -661,7 +661,7 @@ def test_グラフは絵で描かない規則が書いてある(path):
 
 def test_対応外のグラフ種類は置き換える旨が書いてある():
     text = (PKG / "references" / "html-rules.md").read_text(encoding="utf-8")
-    for word in ["近い種類", "表", "利用者に選んでもらう"]:
+    for word in ["近い種類", "表で示す", "利用者に選んでもらう"]:
         assert word in text
 
 
@@ -673,6 +673,7 @@ def test_対応外のグラフ種類は置き換える旨が書いてある():
         REPO / "docs" / "usage.md",
         REPO / "docs" / "development.md",
         PKG / "skills" / "create" / "SKILL.md",
+        *sorted((PKG / "references").glob("*.md")),
     ],
     ids=lambda p: p.name,
 )

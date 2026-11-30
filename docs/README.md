@@ -16,5 +16,4 @@
 | adr/0004-charts-are-native-not-pictures.md | グラフはネイティブのグラフで書き、絵（SVG）で描かない |
 
 ## 実装計画（どの順で作るか）
-
 進行中の計画はない（完了した計画は `plans/archive/`）。
