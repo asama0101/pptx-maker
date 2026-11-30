@@ -13,4 +13,8 @@
 | adr/0002-relocate-after-build.md | 保存先を、PPTX は `build` が直接、元データは `clean` のあとの `relocate` で移す |
 
 ## 実装計画（どの順で作るか）
-進行中の計画はない（完了した計画は `plans/archive/`）。
+| 文書 | 内容 |
+|---|---|
+| plans/pptx-chat-edit.md | edit スキル（作成後の PPTX をチャットで直す・取り込む）と、グラフをネイティブにする規則の実装 |
+
+（完了した計画は `plans/archive/`）。
