@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 916" width="352" height="916" font-family="sans-serif" font-size="12">
+<title>決定の木</title>
+<rect x="16" y="16" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="36" fill="#212121">Q8 元データ（作業フォルダ）が残って…</text>
+<text x="24" y="52" fill="#212121">元データが無ければ、`pptx-…</text>
+<rect x="16" y="84" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="104" fill="#212121">Q1 実現方式: SKILL.md だ…</text>
+<text x="24" y="120" fill="#212121">SKILL.md のみ。HTML…</text>
+<rect x="16" y="152" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="172" fill="#212121">Q2 チャットで直せる範囲</text>
+<text x="24" y="188" fill="#212121">取り込みを絞る（文言・表・グラフ…</text>
+<rect x="16" y="220" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="240" fill="#212121">Q3 対象にする PPTX</text>
+<text x="24" y="256" fill="#212121">このプラグインで作った PPTX…</text>
+<rect x="16" y="288" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="308" fill="#212121">Q4 「修正した PPTX を取り込む…</text>
+<text x="24" y="324" fill="#212121">HTML（元データ）が正本のまま…</text>
+<rect x="16" y="356" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="376" fill="#212121">Q5 直した結果の保存方法</text>
+<text x="24" y="392" fill="#212121">上書き（その都度承認）。退避はし…</text>
+<rect x="16" y="424" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="444" fill="#212121">Q6 新しいスキルの名前と起動のしかた</text>
+<text x="24" y="460" fill="#212121">新スキル `edit`（`/pp…</text>
+<rect x="16" y="492" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="512" fill="#212121">Q7 書き込む前の確認</text>
+<text x="24" y="528" fill="#212121">直したページだけを選択ページで再…</text>
+<rect x="16" y="560" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="580" fill="#212121">Q9 チャットで直す前の、PowerP…</text>
+<text x="24" y="596" fill="#212121">検知しない。上書きの承認のときに…</text>
+<rect x="16" y="628" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="648" fill="#212121">Q10 直す途中でやめたときの元データの…</text>
+<text x="24" y="664" fill="#212121">コピーは取らない。途中のまま続き…</text>
+<rect x="16" y="696" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="716" fill="#212121">Q11 「このプラグインで作った PPT…</text>
+<text x="24" y="732" fill="#212121">判定は「作業フォルダがあり、`p…</text>
+<rect x="16" y="764" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="784" fill="#212121">Q12 グラフは、画像でなくネイティブの…</text>
+<text x="24" y="800" fill="#212121">create と edit の両…</text>
+<rect x="16" y="832" width="260" height="48" rx="6" fill="#c8e6c9" stroke="#455a64"/>
+<text x="24" y="852" fill="#212121">Q13 ネイティブのグラフの対応種類を増…</text>
+<text x="24" y="868" fill="#212121">種類は増やさない。絵（SVG）で…</text>
+</svg>
