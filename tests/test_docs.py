@@ -663,3 +663,38 @@ def test_対応外のグラフ種類は置き換える旨が書いてある():
     text = (PKG / "references" / "html-rules.md").read_text(encoding="utf-8")
     for word in ["近い種類", "表", "利用者に選んでもらう"]:
         assert word in text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        REPO / "CLAUDE.md",
+        REPO / "README.md",
+        REPO / "docs" / "usage.md",
+        REPO / "docs" / "development.md",
+        PKG / "skills" / "create" / "SKILL.md",
+    ],
+    ids=lambda p: p.name,
+)
+def test_旧方針の文が残っていない(path):
+    assert "直しは PowerPoint で行" not in read(path)
+
+
+def test_readme_に_edit_が書いてある():
+    t = read(REPO / "README.md")
+    assert "/pptx-maker:edit" in t
+    assert "次の 4 つ" not in t
+    assert "次の 5 つ" in t
+
+
+def test_create_の_6_章は_edit_を案内する():
+    t = skill_text("create")
+    sec = re.search(r"^## 6\. .*?(?=^## 7\. |\Z)", t, flags=re.S | re.M)
+    assert sec, "6 章が見つからない"
+    assert "/pptx-maker:edit" in sec.group(0)
+
+
+def test_readme_の長さは_140_行以内():
+    lines = read(REPO / "README.md").splitlines()
+    n = sum(1 for x in lines if "![" not in x and "<img" not in x)
+    assert n <= 140, n
