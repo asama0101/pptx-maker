@@ -1,6 +1,6 @@
 ---
 name: create
-description: テーマ・素材・原稿から、コンサルテイストの承認資料（稟議・提案・計画・障害報告）を新しく作り、編集できる PowerPoint(.pptx) にする。設計図と原稿(Markdown)を書き、スライドの案をブラウザで開くページに並べて選んでもらってから PPTX にする（作成後の直しは PowerPoint で行う）。登録した PPTX テンプレート（表紙・本文・裏表紙のレイアウト、ヘッダー・フッター）の上にも作れる。「スライドを作って」「資料を作って」「PowerPoint を作って」「稟議資料」「提案資料」「デッキ」と頼まれたとき、または型にハマらない図（NW 構成図・トラフィックフロー・障害動作・画面への注釈）を「図にして」「構成図を作って」と頼まれたときに使う。図は SVG の絵として貼る（中身は PowerPoint で直せない）。既存の PPTX の編集には使わない。Windows 専用。
+description: テーマ・素材・原稿から、コンサルテイストの承認資料（稟議・提案・計画・障害報告）を新しく作り、編集できる PowerPoint(.pptx) にする。設計図と原稿(Markdown)を書き、スライドの案をブラウザで開くページに並べて選んでもらってから PPTX にする。登録した PPTX テンプレート（表紙・本文・裏表紙のレイアウト、ヘッダー・フッター）の上にも作れる。「スライドを作って」「資料を作って」「PowerPoint を作って」「稟議資料」「提案資料」「デッキ」と頼まれたとき、または型にハマらない図（NW 構成図・トラフィックフロー・障害動作・画面への注釈）を「図にして」「構成図を作って」と頼まれたときに使う。図は SVG の絵として貼る（中身は PowerPoint で直せない）。このプラグインで作った PPTX の修正・取り込みには使わない（/pptx-maker:edit）。Windows 専用。
 compatibility: Windows 専用。Python 3.12 以上と Claude Code。専用の仮想環境で動く。案の選択は、ローカルの HTML ページ（ブラウザで開く。外へ送らない）で行う。LibreOffice は使わない。
 disable-model-invocation: true
 allowed-tools: 'Read(${CLAUDE_PLUGIN_ROOT}/references/*) Read(${CLAUDE_PLUGIN_ROOT}/assets/*) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" doctor) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" template-list) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" init *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" pptx-extract *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" lint-script *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" review-page *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" rule list *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" rule-review-import *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" rule-review-list *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" rule-review-clear *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" choices-import *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" choices-resolve *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" finalize *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" check *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" build *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" clean *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" pick-dir *) Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" relocate *) mcp__playwright__browser_navigate mcp__playwright__browser_evaluate'
@@ -81,7 +81,7 @@ design-script.md の「設計図」「題とヘッドメッセージ」「原稿
 
 design-directions.md と html-rules.md の「案を書く（create の 3・4 章）」を Read で読む。型の見本は components.md、アイコンは icons.md も読む。
 - **全ページ（表紙・区切り・裏表紙も）で、2〜4 案** `NN-R1.html`〜`NN-R4.html` を書く。案の名前は、レイアウトの違いで付け、断片の `data-variant` に書く（例は design-directions.md）。全体の方向は決めない。
-- **絵**（型にない図）: 案の中に `pp-picture` で描く。書き方は picture-craft.md。
+- **絵**（型にない図）: 案の中に `pp-picture` で描く。書き方は picture-craft.md。グラフは `data-chart` で書き、絵（SVG）で描かない。
 
 ## 4. HTML の書き方
 目的: 案を書き、案の選択の前に体裁の違反をなくす。
@@ -139,7 +139,7 @@ check-rules.md を Read で読む。
    `RUN clean "<元データ>"`
 4. `out_dir`（保存先）があれば、`clean` のあと `RUN relocate "<元データ>"`（結果と終了コード 4 は「完了後の片付け」に従う）。
 5. 元データが残ることと消し方を、「完了後の片付け」に従って伝える。消すのは利用者で、Claude は消さない。
-6. 作成後の直しは PowerPoint で行う（取り込まない）。構成を変えるときは最初から作り直す。
+6. 修正は /pptx-maker:edit。
 
 ### 6.1 自己確認
 目的: 仕上げ前と引き渡し前に、品質を確かめる。

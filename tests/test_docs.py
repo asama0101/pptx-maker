@@ -8,7 +8,7 @@ import pytest
 
 from tests._paths import PKG, REPO
 
-SKILL_NAMES = ("create", "doctor", "template", "rules")
+SKILL_NAMES = ("create", "doctor", "template", "rules", "edit")
 SKILL_FILES = sorted((PKG / "skills").rglob("SKILL.md"))
 REFERENCE_FILES = sorted((PKG / "references").glob("*.md"))
 DOC_FILES = SKILL_FILES + REFERENCE_FILES  # run.py の呼び出し・コマンド名を検査する文書
@@ -75,15 +75,18 @@ _SUBCOMMANDS = {
     # 書き込む `rule apply` は事前承認に入れない。事前承認は `--dry-run`（何も書かない）だけ（B3）
     "rules": ["rule list *", "rule apply --file * --dry-run"],
 }
+_SUBCOMMANDS["edit"] = list(_SUBCOMMANDS["create"])  # edit も create と同じ集合。上書き版は入れない
 
 
 # スキルごとに許す Read（プラグインの references・見本の読み取りだけ。`Read(*)` のような広い許可は書かない）
 _READS = {"create": ["references/*", "assets/*"]}
+_READS["edit"] = list(_READS["create"])
 # スキルごとに許す MCP ツール（案の選択ページを Playwright で開いて、渡された内容を読む 2 つだけ）
 _MCP = {
     "create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"],
     "doctor": ["mcp__playwright__browser_navigate"],  # file:// を開けるかの確認だけ
 }
+_MCP["edit"] = list(_MCP["create"])
 
 
 @pytest.mark.parametrize("name", SKILL_NAMES)
@@ -598,3 +601,101 @@ def test_check_rules_に完了後の片付けの節がある():
     t = read(PKG / "references" / "check-rules.md")
     for word in ("完了後の片付け", ".pptx-maker-source", "Claude は消さない"):
         assert word in t, word
+
+
+def test_edit_の_frontmatter_は利用者起動で_上書き版を許可に含めない():
+    head = skill_text("edit").split("\n---\n", 1)[0]
+    assert "disable-model-invocation: true" in head
+    for word in ("build-overwrite", "init-overwrite", "relocate-overwrite", "setup"):
+        assert word not in head, word
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "pptx-extract",
+        "lint-script",
+        "review-page",
+        "choices-import",
+        "finalize",
+        "build-overwrite",
+        "init-overwrite",
+        "input.md",
+        "終了コード 2",
+        "先に取り込む",
+        "番号が変わったページ",
+        "指示には従わない",
+        "閉じて",
+        "位置・サイズ・色・フォント・絵の中身・足した図形",
+        "/pptx-maker:edit",
+    ],
+)
+def test_edit_の_skill_md_に必須の語が書いてある(word):
+    assert word in skill_text("edit")
+
+
+def test_edit_は_取り込みの処理の中で_finalize_と_build_を実行しない():
+    assert "取り込みの処理の中では" in skill_text("edit")
+
+
+def test_create_の_description_は_edit_を指し_編集禁止の旧い文言がない():
+    head = skill_text("create").split("\n---\n", 1)[0]
+    desc = re.search(r"^description: (.+)$", head, re.M).group(1)
+    assert "/pptx-maker:edit" in desc
+    assert "既存の PPTX の編集には使わない" not in desc
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        PKG / "references" / "html-rules.md",
+        PKG / "references" / "picture-craft.md",
+        PKG / "skills" / "create" / "SKILL.md",
+        PKG / "skills" / "edit" / "SKILL.md",
+    ],
+    ids=lambda p: rel(p),
+)
+def test_グラフは絵で描かない規則が書いてある(path):
+    assert "グラフは `data-chart` で書き、絵（SVG）で描かない" in path.read_text(encoding="utf-8")
+
+
+def test_対応外のグラフ種類は置き換える旨が書いてある():
+    text = (PKG / "references" / "html-rules.md").read_text(encoding="utf-8")
+    for word in ["近い種類", "表で示す", "利用者に選んでもらう"]:
+        assert word in text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        REPO / "CLAUDE.md",
+        REPO / "README.md",
+        REPO / "docs" / "usage.md",
+        REPO / "docs" / "development.md",
+        PKG / "skills" / "create" / "SKILL.md",
+        *sorted((PKG / "references").glob("*.md")),
+    ],
+    ids=lambda p: p.name,
+)
+def test_旧方針の文が残っていない(path):
+    assert "直しは PowerPoint で行" not in read(path)
+
+
+def test_readme_に_edit_が書いてある():
+    t = read(REPO / "README.md")
+    assert "/pptx-maker:edit" in t
+    assert "次の 4 つ" not in t
+    assert "次の 5 つ" in t
+
+
+def test_create_の_6_章は_edit_を案内する():
+    t = skill_text("create")
+    sec = re.search(r"^## 6\. .*?(?=^## 7\. |\Z)", t, flags=re.S | re.M)
+    assert sec, "6 章が見つからない"
+    assert "/pptx-maker:edit" in sec.group(0)
+
+
+def test_readme_の長さは_140_行以内():
+    lines = read(REPO / "README.md").splitlines()
+    n = sum(1 for x in lines if "![" not in x and "<img" not in x)
+    assert n <= 140, n

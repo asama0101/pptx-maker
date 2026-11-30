@@ -5,6 +5,7 @@
 ## 絵とは
 
 - `<div class="pp-picture" data-alt="…">` の中のインライン `<svg>`。`build` が Chromium で、その範囲だけを透過・3 倍の PNG にして、PPTX の同じ位置に 1 枚の画像として貼る。
+- グラフは `data-chart` で書き、絵（SVG）で描かない（絵にすると PowerPoint で直せない画像になる）。対応外の種類は html-rules.md の「グラフ」に従う。
 - **絵の中身は PowerPoint で直せない**（機器・矢印・文字は画像の一部）。直すときは、Claude に頼んで描き直す。題・ヘッドメッセージ・チャートタイトル・注釈は、今までどおり編集できる文字。
 - 絵の位置・大きさは、ほかの部品と同じ `style="left;top;width;height"`。標準は、帯の下の本文領域いっぱい（`left:64px;top:224px;width:1152px;height:366px`）。チャートタイトルは `top:190px`（高さ 30px）、注釈は `top:598px`。
 

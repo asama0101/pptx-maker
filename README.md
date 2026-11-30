@@ -15,7 +15,7 @@
 | 項目 | できること | できないこと |
 |---|---|---|
 | 素材 | テーマ・メモ・文書・データ・Markdown 原稿・PPTX を読む。 | PPTX のノート・非表示スライド・画像を読む。 |
-| 出力 | 図形・文字・表・PowerPoint のグラフで、PowerPoint で直せる PPTX を作る。 | PowerPoint で直した内容を取り込む。 |
+| 出力 | 図形・文字・表・PowerPoint のグラフで、PowerPoint で直せる PPTX を作る。 | PowerPoint で動かした位置・色や絵の中身を取り込む。 |
 | テンプレート | `.potx`・`.pptx` を登録し、その表紙・本文・裏表紙の上に作る。 | 3 つ以外のレイアウトを使う。 |
 | 図 | 型にない図は、`/pptx-maker:create` で「図にして」と頼むと画像で貼る。 | 画像の中身を PowerPoint で直す。 |
 
@@ -23,7 +23,7 @@
 
 次がそろっていること。
 
-- Windows、Claude Code、Microsoft PowerPoint（最終確認と、作成後の直しに使う）
+- Windows、Claude Code、Microsoft PowerPoint（最終確認と、PowerPoint での手直しに使う）
 - Python 3.12 以上（`venv` と `ensurepip` 付き。`python` が PATH にあること）
 - ネットワーク接続（初回に、Python のライブラリとブラウザ（Chromium。数百 MB）を取得する）
 - Excel・PDF・Word を素材にするとき: `anthropic-skills:xlsx`・`anthropic-skills:pdf`・`anthropic-skills:docx` が使えること
@@ -69,11 +69,12 @@ Claude Code の `/plugin` から行う。ライブラリ・テンプレート・
 
 ## 使い方
 
-Claude Code で、コマンドに続けて頼みたいことを書く（例: `/pptx-maker:create 稟議資料を作って`）。打つコマンドは次の 4 つ。内部で使うコマンドは [docs/development.md](docs/development.md#コマンド) にある。
+Claude Code で、コマンドに続けて頼みたいことを書く（例: `/pptx-maker:create 稟議資料を作って`）。打つコマンドは次の 5 つ。内部で使うコマンドは [docs/development.md](docs/development.md#コマンド) にある。
 
 | コマンド | 内容 | 起動 |
 |---|---|---|
 | `/pptx-maker:create` | 資料や図を新しく作成する。図だけの依頼は、表紙と図のスライドの 2 枚にする | 手動のみ |
+| `/pptx-maker:edit` | 作成済みの PPTX をチャットで直す・PowerPoint で直した内容を取り込む。上書きの注意は [docs/usage.md](docs/usage.md#作った-pptx-を直すpptx-makeredit) | 手動のみ |
 | `/pptx-maker:doctor` | 環境を診断し、最新版かを確かめる。何も変更しない | 手動のみ |
 | `/pptx-maker:template` | 自分のテンプレートの登録・一覧表示・削除をする | 手動のみ |
 | `/pptx-maker:rules` | 鉄板ルールを対話で追加・編集・無効化・有効化・削除・既定に戻す・一覧表示をする | 手動のみ |
@@ -86,7 +87,6 @@ Claude Code で、コマンドに続けて頼みたいことを書く（例: `/p
 
 - 案を選び、直したい点があればコメントを書く。
 - 「承認」を押す。案を選んでコメントのないページは、「選択済みを一括承認」でまとめて承認できる。承認すると、数値・機密・決定事項を確認したものとして扱うので、承認の前に画面の数字と内容を見直す。
-- 注意（ルール検査の指摘）があるページは、左の一覧とカードで目立つ。承認は止めない。
 - 選び終えたら「Claude に渡す」を押す。Claude が自動で受け取る。Playwright が使えないときは、既定のブラウザで開き、コピーされた内容を、ページを閉じる前にチャットへ貼り付ける。
 - Claude がページを作り直したら、開き直して承認する。
 
@@ -96,9 +96,9 @@ Claude Code で、コマンドに続けて頼みたいことを書く（例: `/p
 
 <img src="docs/images/output.svg" width="800" alt="保存先のフォルダに、<成果物名>.pptx と、元データの .pptx-maker-source/<成果物名>/ が置かれる。同じ名前があるときは、上書きか別名かを聞かれる。">
 
-> **上書きの警告:** 上書きした PPTX は戻せない。PowerPoint で手直しした PPTX を残したいときは、先に別の場所へコピーする。上書きに進むと、Claude Code の権限の確認も出る。
+> **上書きの警告:** 上書きした PPTX は戻せない。PowerPoint で手直しした PPTX を残したいときは、先に別の場所へコピーする。上書きに進むと、Claude Code の権限の確認も出る。`/pptx-maker:edit` も同じ上書きで、取り込んでいない PowerPoint の手直しは消える。
 
-保存先は、既定では Claude Code を起動したフォルダ（ローカルのドライブ。ネットワーク共有は不可）。案の選択ページの「保存先」で、パスを入力するか「フォルダを選ぶ」を押すと、別のフォルダに変えられる。変えると、PPTX と元データ（`.pptx-maker-source/`。名前がドットで始まる隠しフォルダ）がそこに入る。作業中の元データは、起動したフォルダに作られ、PPTX を作ったあとに移される。PowerPoint で直した内容は取り込まれないので、構成を大きく変えるときは、最初から作り直す。PPTX にする前の直しは、案の選択ページの「編集」でできる（[docs/usage.md](docs/usage.md#案の選択ページ)）。
+保存先は、既定では Claude Code を起動したフォルダ（ローカルのドライブ。ネットワーク共有は不可）。案の選択ページの「保存先」で、パスを入力するか「フォルダを選ぶ」を押すと、別のフォルダに変えられる。変えると、PPTX と元データ（`.pptx-maker-source/`。名前がドットで始まる隠しフォルダ）がそこに入る。作業中の元データは、起動したフォルダに作られ、PPTX を作ったあとに移される。PPTX にする前の直しは、案の選択ページの「編集」でできる（[docs/usage.md](docs/usage.md#案の選択ページ)）。
 
 ## 設定
 
