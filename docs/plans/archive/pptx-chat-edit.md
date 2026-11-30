@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # edit スキル（作成後の PPTX をチャットで直す・取り込む）実装計画
 
@@ -10,7 +10,7 @@
 
 **Tech Stack:** Markdown（SKILL.md・references）、pytest（文書テスト）、ruff、Windows。
 
-**Spec:** `docs/spec-grill/specs/2026-11-30-pptx-chat-edit-design.md`（Task 5 で `docs/spec/pptx-chat-edit.md` に移す）。以下「SPEC」と書く。
+**Spec:** `docs/spec/pptx-chat-edit.md`。以下「SPEC」と書く。
 
 ## Global Constraints
 
@@ -194,4 +194,21 @@
 
 ## 実機確認の結果
 
-（Task 4 で書く）
+Task 4（実機）の結果。判定は `pptx-extract`・`review-page` の出力・選択ページの状態による。
+
+| 項目 | 結果 |
+|---|---|
+| (a) 1 か所の文言直し | PASS |
+| (b) python-pptx で直した PPTX の取り込み | PASS |
+| (c) グラフ数値（PPTX・埋め込み Excel） | PASS |
+| (d) スライド削除と番号の詰め直し | PASS |
+| (e) 作業フォルダなしの PPTX（`build` が終了コード 4） | PASS |
+| (f) ロックした PPTX への `build-overwrite`（終了コード 2、元は不変） | PASS |
+| (g) 題の食い違いの 3 択・対応外グラフの振る舞い | 未検証（Claude の振る舞い。文言は SKILL.md に確認） |
+
+指摘と直し（コミット a9f9cec）:
+- F1: 再承認で断片の指紋が変わると AI 判定の記録が消える。6 章を「検査 → review-page → choices-import → AI 判定の記録 → finalize」の順に直した。
+- F2: 作業フォルダなしは、`init` のあとに `input.md` を書く順に直した（先に置くと `init` が終了コード 2）。
+- F3: 完了後の作業フォルダは `review-page` が共通 CSS を写すので `init-overwrite` は不要。途中の作業フォルダだけ要る、と直した。
+
+pytest: システムの Python に playwright がなく、全体はローカルで通せない（CI が実行する）。文書の検査 `tests/test_docs.py` は 264 passed。ruff は通る。`plugins/` の `*.py` の差分は空。
