@@ -81,9 +81,13 @@ _SUBCOMMANDS["edit"] = list(_SUBCOMMANDS["create"])  # edit も create と同じ
 # スキルごとに許す Read（プラグインの references・見本の読み取りだけ。`Read(*)` のような広い許可は書かない）
 _READS = {"create": ["references/*", "assets/*"]}
 _READS["edit"] = list(_READS["create"])
-# スキルごとに許す MCP ツール（案の選択ページを Playwright で開いて、渡された内容を読む 2 つだけ）
+# スキルごとに許す MCP ツール（案の選択ページを開いて渡された内容を読む 2 つと、終わりにタブを閉じる 1 つ）
 _MCP = {
-    "create": ["mcp__playwright__browser_navigate", "mcp__playwright__browser_evaluate"],
+    "create": [
+        "mcp__playwright__browser_navigate",
+        "mcp__playwright__browser_evaluate",
+        "mcp__playwright__browser_tabs",
+    ],
     "doctor": ["mcp__playwright__browser_navigate"],  # file:// を開けるかの確認だけ
 }
 _MCP["edit"] = list(_MCP["create"])

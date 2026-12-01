@@ -169,6 +169,8 @@ def test_vertical_tab_lists_heads_and_closing(page):
     assert "なぜなら" in text
     assert "来期の人員計画" in text
     assert "①現状 ②効果" in page.text_content("#rv-vert")
+    cols = page.locator("#rv-vert thead th").all_text_contents()
+    assert cols.index("直前からの接続語") + 1 == cols.index("ヘッドメッセージ")  # 接続語は、ヘッドメッセージの左
 
 
 @pytest.mark.slow
