@@ -90,6 +90,7 @@ _MCP = {
     ],
     "doctor": ["mcp__playwright__browser_navigate"],  # file:// を開けるかの確認だけ
 }
+_BASH_EXTRA = {"doctor": ["Bash(claude mcp get playwright)"]}  # --isolated の有無を見る
 _MCP["edit"] = list(_MCP["create"])
 
 
@@ -103,6 +104,7 @@ def test_allowed_tools_は_サブコマンドごとの_run_py_だけに絞る(na
     assert m, f"{name}: allowed-tools がない"
     want = [f"Read(${{CLAUDE_PLUGIN_ROOT}}/{d})" for d in _READS.get(name, [])]
     want += [f"{_RUN_PY}{sub})" for sub in _SUBCOMMANDS[name]]
+    want += _BASH_EXTRA.get(name, [])
     want += _MCP.get(name, [])
     assert re.findall(r"Bash\([^)]*\)|[A-Za-z]+\([^)]*\)|[A-Za-z_]+", m.group(1)) == want
 
@@ -562,9 +564,19 @@ def test_doctor_は_playwright_mcp_を_file_で開けるか確かめる():
     assert t.index("### 手順1") < t.index("### 手順2: Playwright MCP") < t.index("### 手順3")
 
 
+def test_doctor_は_isolated_の有無を任意の行で伝える():
+    t = skill_text("doctor")
+    for word in ("claude mcp get playwright", "--isolated", "[任意] Playwright MCP の同時利用", "already in use"):
+        assert word in t, word
+
+
+def test_readme_の登録コマンドは_isolated_を付ける():
+    assert "@playwright/mcp@0.0.84 --isolated --allow-unrestricted-file-access" in read(REPO / "README.md")
+
+
 def test_readme_は_playwright_mcp_の登録コマンドを_版を固定して書く():
     t = read(REPO / "README.md")
-    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --allow-unrestricted-file-access" in t
+    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --isolated --allow-unrestricted-file-access" in t
     assert "--output-dir" in t
     assert "Node.js" in t
 
