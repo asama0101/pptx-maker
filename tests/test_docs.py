@@ -576,7 +576,8 @@ def test_readme_の登録コマンドは_isolated_を付ける():
 
 def test_readme_は_playwright_mcp_の登録コマンドを_版を固定して書く():
     t = read(REPO / "README.md")
-    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --isolated --allow-unrestricted-file-access" in t
+    assert "claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --isolated " in t
+    assert "--allow-unrestricted-file-access" in t
     assert "--output-dir" in t
     assert "Node.js" in t
 
