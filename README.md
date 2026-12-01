@@ -45,10 +45,10 @@ Playwright MCP を登録する（推奨）。create が案の選択ページを�
 > **削除の警告:** すでに `playwright` を登録していると、上書きされない。先に `claude mcp get playwright` で設定を控え、`claude mcp remove playwright --scope user` で削除してから登録する。元の設定は消えるので、戻すときは控えた内容で `claude mcp add` を実行する。別のスコープで登録済みなら、そのスコープで削除する。
 
 ```bash
-claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --allow-unrestricted-file-access --output-dir "$(python -c 'import tempfile; print(tempfile.gettempdir())')/playwright-mcp"
+claude mcp add playwright --scope user -- npx @playwright/mcp@0.0.84 --isolated --allow-unrestricted-file-access --output-dir "$(python -c 'import tempfile; print(tempfile.gettempdir())')/playwright-mcp"
 ```
 
-登録したら、Claude Code を再起動する。動作を確かめた版は 0.0.84。ほかの版でも動くことがあるが、確かめていない。`--allow-unrestricted-file-access` がなくても、案の選択ページは既定のブラウザで開いてもらい、貼り付けで進められる。
+`--isolated` は、セッションごとに別のブラウザのプロファイルを使うための指定で、複数の Claude Code のセッションで同時に使えるようにする。登録したら、Claude Code を再起動する。動作を確かめた版は 0.0.84。ほかの版でも動くことがあるが、確かめていない。`--allow-unrestricted-file-access` がなくても、案の選択ページは既定のブラウザで開いてもらい、貼り付けで進められる。
 
 ライブラリは、専用のフォルダ（`~/.claude/plugins/data/pptx-maker-<マーケットプレイス名>/`）に入る。パソコンの Python は変わらない。
 
@@ -123,6 +123,10 @@ Claude Code で、コマンドに続けて頼みたいことを書く（例: `/p
 ### 承認が断られる
 
 承認のあとでスライドの内容が変わった、または古いページから渡している。ページを開き直して、もう一度承認する。メッセージは [docs/usage.md](docs/usage.md#承認が断られるとき) にある。
+
+### Playwright MCP が「already in use」で開けない
+
+複数のセッション（pptx-maker・html-report など）が、同じブラウザのプロファイルを取り合っている。導入方法の削除の警告に従って `playwright` を削除し、`--isolated` 付きで登録し直して、Claude Code を再起動する。`/pptx-maker:doctor` で `--isolated` の有無を確かめられる。
 
 ### そのほかの症状
 

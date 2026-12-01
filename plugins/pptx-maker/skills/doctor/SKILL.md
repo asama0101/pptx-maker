@@ -3,7 +3,7 @@ name: doctor
 description: pptx-maker が動く環境かを点検し、インストール中の版が最新かを確かめる。専用の仮想環境・ライブラリ・chromium・BIZ UDPゴシック・Playwright MCP（案の選択ページを開く手段）の有無と、GitHub をマーケットプレイスに登録していれば新しい版の有無を、項目ごとに伝える。「環境を点検して」「doctor」「最新版か確認して」「動かない原因を調べて」と頼まれたときに使う。資料の作成には使わない（create）。Windows 専用。
 compatibility: Windows 専用。Python 3.12 以上。
 disable-model-invocation: true
-allowed-tools: 'Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" doctor) mcp__playwright__browser_navigate'
+allowed-tools: 'Bash(python "${CLAUDE_PLUGIN_ROOT}/run.py" --data "${CLAUDE_PLUGIN_DATA}" doctor) Bash(claude mcp get playwright) mcp__playwright__browser_navigate'
 ---
 
 # pptx-maker doctor: 環境を点検する
@@ -22,7 +22,7 @@ pptx-maker が動く環境（専用の仮想環境・ライブラリ・chromium�
 | 手順 | やること | 終わりの目印 |
 |---|---|---|
 | 1 点検する | `doctor` を実行する | 出力と終了コードを受け取った |
-| 2 Playwright MCP を確認する | `file://` を開けるかを確かめる | Playwright MCP の行を出した |
+| 2 Playwright MCP を確認する | `file://` を開けるかと、`--isolated` の有無を確かめる | Playwright MCP の行を出した |
 | 3 結果を伝える | 終了コードに応じて、項目ごとに伝える | 結果を伝えた |
 | 4 導入する | 専用の仮想環境がない・足りないとき（導入が必要なとき）、承認を得て導入する | 導入して点検し直した（導入しないときは、伝えて終わる） |
 
@@ -43,6 +43,11 @@ pptx-maker が動く環境（専用の仮想環境・ライブラリ・chromium�
 - 開けた: `[OK] Playwright MCP: file:// を開けます`
 - ツールがない・開けない: `[任意] Playwright MCP: <理由>` と、次の行に `  → README の導入方法の登録コマンドを実行し、Claude Code を開き直す`。create は貼り付けで進められるので、`[NG]` にしない。
 - 承認されなかった: 確認していないと伝える（`[任意]` にしない）。
+
+続けて、同時利用の設定を確かめる。`claude mcp get playwright` を 1 回実行し（30 秒で打ち切る）、`Args:` の行に `--isolated` があるかを見る。上の行の直後に出す。
+- ある: `[OK] Playwright MCP の同時利用: --isolated が付いています`
+- ない: `[任意] Playwright MCP の同時利用: --isolated が付いていません（複数のセッションで同時に使うと already in use になることがあります）` と、次の行に `  → README の導入方法の手順で、削除してから --isolated 付きで登録し直す`。同時に使わなければ要らないので、`[NG]` にしない。
+- 実行できない・登録がない・承認されなかった: 検査しない（行を出さない。`[NG]` にしない）。
 
 ### 手順3: 結果を伝える
 目的: 点検の結果を、項目ごとに利用者へ伝える。
