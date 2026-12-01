@@ -6,6 +6,7 @@
 | spec/audit-fixes.md | 点検（2026-11-29）で出た 5 項目のうち、直す 2 項目（CI の slow テスト、final.html の改行）と見送る 3 項目 |
 | spec/review-page-approval-and-output.md | 案の選択ページの改修（資料全体の確認の廃止・注意の強調・保存先の指定） |
 | spec/pptx-chat-edit.md | edit スキル（作成後の PPTX をチャットで直す・取り込む）と、グラフをネイティブにする規則 |
+| spec/review-page-close-and-vertical.md | 案の選択ページの動作確認の修正（build 後にタブを閉じる・縦読みの接続語の列）と、変えない 2 件 |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |

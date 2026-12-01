@@ -706,11 +706,11 @@ function renderVert() {
   box.textContent = "";
   RV.vertical.rows.forEach(function (r) {
     var c = cnt(P[r.nn] ? pageRules(r.nn, shown(r.nn)) : []);
-    var tr = h("tr", {class: "rv-r"}, [h("td", {text: "S" + r.nn}), h("td", {text: r.title}), h("td", {text: r.head}), h("td", {text: r.issue}), h("td", {text: r.conn}), h("td", {text: ngwarn(c) || "指摘なし"}), h("td", {text: P[r.nn] && HUM.length ? "確認済み " + (confirmed(r.nn) ? HUM.length : 0) + "/" + HUM.length : "・"})]);
+    var tr = h("tr", {class: "rv-r"}, [h("td", {text: "S" + r.nn}), h("td", {text: r.title}), h("td", {text: r.conn}), h("td", {text: r.head}), h("td", {text: r.issue}), h("td", {text: ngwarn(c) || "指摘なし"}), h("td", {text: P[r.nn] && HUM.length ? "確認済み " + (confirmed(r.nn) ? HUM.length : 0) + "/" + HUM.length : "・"})]);
     if (P[r.nn]) tr.addEventListener("click", function () { goPage(r.nn); });
     body.appendChild(tr);
   });
-  var cols = ["ページ", "題", "ヘッドメッセージ", "論点", "直前からの接続語", "指摘", "人の確認"];
+  var cols = ["ページ", "題", "直前からの接続語", "ヘッドメッセージ", "論点", "指摘", "人の確認"];
   box.appendChild(h("p", {class: "rvnote", text: "ヘッドだけを上から読んで、結論と根拠が「なぜ」「だから」でつながるかを確かめます。行をクリックすると、そのページへ移ります。"}));
   box.appendChild(h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [h("thead", {}, [h("tr", {}, cols.map(function (x) { return h("th", {text: x}); }))]), body])]));
   box.appendChild(h("div", {class: "rv-vert-closing"}, [h("b", {text: "裏表紙の要点　"}), document.createTextNode(RV.vertical.closing || "（なし）")]));
