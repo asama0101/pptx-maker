@@ -120,8 +120,9 @@ def test_図読みタブは選んだ案に追従し_往復しても状態が変�
         assert "図なし" in pg.locator('#rv-reading .rv-read-card[data-nn="02"]').inner_text()
         pg.click("#rv-tab-pick")
         _pick(pg, "02", "R1")
-        pg.click("#pg-02 [data-act='approve']") if pg.locator("#pg-02 [data-act='approve']:enabled").count() else None
+        pg.click("#pg-02 [data-act='approve']")
         before = pg.text_content("#nav a[href='#pg-02'] em")
+        assert before == "承認済み"
         _reading(pg)
         assert pg.locator('#rv-reading .rv-read-card[data-nn="02"] .rvh').count() == 1
         pg.click("#rv-tab-pick")
@@ -167,3 +168,34 @@ def test_成功条件が設計図にない番号でも落ちない(tmp_path):
 def test_付録のページは付録と出る(tmp_path):
     with _open(tmp_path, script=SCRIPT.replace("K1,K2,K3", "付録")) as pg:
         assert "付録" in _goal_text(pg)
+
+
+@pytest.mark.slow
+def test_図読みタブを往復しても外れた枠が残らない(tmp_path):
+    with _open(tmp_path) as pg:
+        _pick(pg, "02", "R1")
+        for _ in range(3):
+            _reading(pg)
+            pg.click("#rv-tab-pick")
+        _reading(pg)
+        n = pg.evaluate("__rvFrameCount()")
+        pg.click("#rv-tab-pick")
+        _reading(pg)
+        assert pg.evaluate("__rvFrameCount()") == n  # 往復しても、枠の一覧が増えない
+
+
+@pytest.mark.slow
+def test_図読みは大きな表示を隠さず_渡すJSONも変えない(tmp_path):
+    with _open(tmp_path) as pg:
+        _pick(pg, "02", "R1")
+        pg.click("#share")
+        before = pg.evaluate("window.__handoff")
+        _reading(pg)
+        pg.click("#rv-tab-pick")
+        big = pg.evaluate(
+            """() => getComputedStyle(document.querySelector(
+              '#pg-02 .rvbig .rvh').shadowRoot.querySelector('.pp-text[data-role="body"]')).visibility"""
+        )
+        assert big == "visible"
+        pg.click("#share")
+        assert pg.evaluate("window.__handoff") == before

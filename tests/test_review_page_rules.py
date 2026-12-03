@@ -235,10 +235,6 @@ _CRIT_DESIGN = (
 ) + DESIGN
 
 
-def _with_page_fields(extra: str) -> str:
-    return SCRIPT.replace("## S03 裏表紙", extra + "\n## S03 裏表紙", 1)
-
-
 def test_縦読みの行に図だけで伝わることと成功条件の番号が入る(tmp_path):
     script = SCRIPT.replace(
         "- 題: 件数の推移\n", "- 題: 件数の推移\n- 成功条件: K1,K2\n- 図だけで伝わること: 件数が半分になる\n", 1

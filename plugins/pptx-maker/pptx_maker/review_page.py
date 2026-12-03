@@ -301,7 +301,7 @@ function paint(sh, nn, k) {  // 断片を入れ、編集を反映してから、
   applyEdits(sh, nn, k);
   sh.querySelectorAll(".pp-chart").forEach(drawChart);
   if (window.__arrows) window.__arrows(sh);
-  decorate(sh, nn, k);
+  if (!sh.host.closest(".rv-reading")) decorate(sh, nn, k);  // 図読みの枠には、編集の選択の印を出さない
   if (sh.host.closest(".rv-reading")) {  // 図読み: 本文と注釈だけを隠す（見た目だけ。題・ヘッド・図の部品は残す）
     var st = document.createElement("style");
     st.textContent = READ_CSS;
@@ -747,7 +747,10 @@ function renderRules() {
 // 図読み: 本文と注釈を隠して、題・ヘッドメッセージと図だけを並べる。選んでいる案を見せる（承認できるかを確かめる）
 function renderReading() {
   var box = $("rv-reading");
+  [].forEach.call(box.querySelectorAll(".rvf"), function (f) { ro.unobserve(f); });  // 前の描画の枠を、監視と枠の一覧から外す（往復で積み上げない）
   box.textContent = "";
+  FRAMES = FRAMES.filter(function (f) { return f[0].host.isConnected; });
+  SHADOWS = SHADOWS.filter(function (sh) { return sh.host.isConnected; });
   box.appendChild(h("p", {class: "rvnote", text: "本文と注釈を隠して、題・ヘッドメッセージと図だけを並べます。ここだけを読んで、承認できるかを確かめてください（選んでいる案を見せます）。"}));
   RV.vertical.rows.forEach(function (r) {
     var nn = r.nn;
@@ -764,6 +767,7 @@ function renderReading() {
   });
   flush();
 }
+window.__rvFrameCount = function () { return [FRAMES.length, SHADOWS.length]; };  // 検査用: 枠の一覧の長さ
 function renderVert() {
   var box = $("rv-vert"), body = h("tbody");
   box.textContent = "";
