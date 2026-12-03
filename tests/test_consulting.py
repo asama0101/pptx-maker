@@ -169,8 +169,8 @@ FIXED = {
 }
 
 
-def test_登録簿は_R01_から_R35_まで重複なくそろう():
-    assert [r["id"] for r in consulting.RULES] == [f"R{i:02d}" for i in range(1, 36)]
+def test_登録簿は_R01_から_R37_まで重複なくそろう():
+    assert [r["id"] for r in consulting.RULES] == [f"R{i:02d}" for i in range(1, 38)]
 
 
 def test_登録簿の項目と値が正しい():
@@ -188,7 +188,7 @@ def test_検査を実装する8件の区分と場所が固定どおり():
         assert (by_id[rid]["level"], by_id[rid]["where"]) == (level, where)
         assert by_id[rid]["kind"] == "機械"
     others = [r for r in consulting.RULES if r["id"] not in FIXED]
-    assert len(others) == 27  # 残りは、既存の検査がある項目（文書の棚卸し）と、AI 判定・人の確認
+    assert len(others) == 29  # 残りは、既存の検査がある項目（文書の棚卸し）と、AI 判定・人の確認
     assert {r["where"] for r in others} <= {"script_lint", "candidates", "check", "AI", "人"}
 
 
@@ -274,7 +274,7 @@ def _doc_rows():
 def test_文書の表と登録簿は_ID_名前_区分_種類_場所が一致する():
     """文書（人が読む）と登録簿（コードと画面が使う）が、ずれないようにする。"""
     rows = _doc_rows()
-    assert sorted(rows) == [r["id"] for r in consulting.RULES]  # R01〜R35
+    assert sorted(rows) == [r["id"] for r in consulting.RULES]  # R01〜R37
     diffs = []
     for r in consulting.RULES:
         name, _desc, level, kind, where, _src = rows[r["id"]]

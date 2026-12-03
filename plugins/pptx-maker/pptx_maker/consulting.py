@@ -1,4 +1,4 @@
-"""コンサル資料の鉄板ルール（R01〜R35）の登録簿と、作業フォルダのルール報告。
+"""コンサル資料の鉄板ルール（R01〜R37）の登録簿と、作業フォルダのルール報告。
 
 検査の種類は 3 つ。機械（コードで判定。script_lint・candidates・check）、AI（Claude が採点表（rubric）に照らして判定し、
 rule-review.json に記録する）、人（利用者が質問（question）に答えて確認する）。
@@ -304,10 +304,31 @@ RULES = [
         "ng: 読み手の前提知識では読み取れない、または「読み手にさせたいこと」が目的・求める決定とつながらない。\n"
         "証拠: そのページ番号と、読み手の前提知識（設計図の文）に合わない用語・図表・行動の名前。",
     ),
+    _ai(
+        "R36",
+        "図の自立性",
+        "必須",
+        "本文と注釈を隠しても、ヘッドと図だけで、主張・比較の基準・判断材料が分かる。",
+        "ok: 本文と注釈を隠しても、ヘッドと図だけで主張・比較の基準・判断材料が分かり、"
+        "図の表現がそのページの主張の種類（量の差・時間の経過・構造・経路など）に合っている。\n"
+        "warn: 図だけでは分からない要素が 1〜2 個ある、または見本の構図をなぞって当てはめただけで、"
+        "主張に合う表現になっていない。\n"
+        "ng: 本文と注釈を隠すと、主張・比較の基準・判断材料のどれかが読み取れない。\n"
+        "証拠: そのページ番号と、図だけでは分からない要素（基準・単位・判断材料）の名前、"
+        "または表現が主張に合わない理由。",
+    ),
+    _m(
+        "R37",
+        "成功条件との対応",
+        "必須",
+        "script_lint",
+        "設計図の成功条件（[理解]・[承認]）と各ページの対応を確かめる。成功条件の数・タグの欠け・紐づかないページ・"
+        "本文ページの「図だけで伝わること」・絵の「図の設計」・理由のない「文字のみ」の図表を知らせる。",
+    ),
 ]
 
 _BUILTIN_IDS = {r["id"] for r in RULES}
-_SCRIPT_PAGE_RULES = ("R12", "R06", "R30", "R16")  # 原稿・設計図のページ単位の検査
+_SCRIPT_PAGE_RULES = ("R12", "R06", "R30", "R16", "R37")  # 原稿・設計図のページ単位の検査
 _FRAGMENT_RULES = ("R22", "R18", "R31", "R28", "R25")  # 断片単位の検査
 _NO_BODY = {"cover", "closing", "divider"}
 _BUILD_RULES = ("R20", "R23", "R26")  # build 時の check（HTML を測る）で検査する。evaluate では実行しない
@@ -321,6 +342,7 @@ _AI_PAGE_RULES = {
     "R27",
     "R29",
     "R35",
+    "R36",
 }  # AI の判定をページごとに求めるルール。ほかは資料全体（deck）
 _PENDING = "AI の判定がありません（採点表で判定して rule-review-import で記録する）"
 _STALE = "断片が変わったため、判定し直してください（採点表で判定して rule-review-import で記録する）"
@@ -419,13 +441,17 @@ def evaluate(work, home=None, measure: bool = False) -> dict:
     lint_hits = _lint_findings(md, design)
     deck: list[dict] = []
     if nums:
-        bad = [f for f in findings if f["slide"] is None and on(f["rule"])]
+        bad = [f for f in findings if f["slide"] is None and f["rule"] != "R37" and on(f["rule"])]
         deck += [_res(f["rule"], st(f["rule"]), f["message"]) for f in bad]
         if not bad and on("R06"):
             deck.append(_res("R06", "ok", f"論点 {''.join(nums)} は裏表紙で回収されています"))
     if on("R10"):
         first = [f for f in lint_hits if f["rule"] == "R10"]
         deck += [_res("R10", st("R10"), f["message"]) for f in first] or [_res("R10", "ok")]
+    has_overall = script_lint.overall_section(design) is not None  # 1 枚物（資料全体の節がない）は R37 の対象外
+    if has_overall and on("R37"):
+        mine = [f for f in findings if f["rule"] == "R37" and f["slide"] is None]
+        deck += [_res("R37", st("R37"), f["message"]) for f in mine] or [_res("R37", "ok")]
     deck += [_res(rid, "build", _BUILD_MESSAGE) for rid in _BUILD_RULES if on(rid)]
     human = [r for r in rules if r["kind"] == "人"]
     deck += [_res(r["id"], "manual", "人の確認", "人") for r in human]
@@ -451,7 +477,13 @@ def evaluate(work, home=None, measure: bool = False) -> dict:
         page_rules: list[dict] = []
         if body:
             body_nns.append(nn)
-            applicable = {"R12": bool(nums), "R06": bool(nums), "R30": True, "R16": s["id"] in has_table}
+            applicable = {
+                "R12": bool(nums),
+                "R06": bool(nums),
+                "R30": True,
+                "R16": s["id"] in has_table,
+                "R37": has_overall,
+            }
             for rid in _SCRIPT_PAGE_RULES:
                 if not applicable[rid] or not on(rid):
                     continue

@@ -3,7 +3,7 @@
 保存先は `<home_dir>/rules/custom.json`（全資料共通）:
   {"custom": [{id, name, level, kind, where, description, rubric?, question?, pattern?, scope?, message?, enabled?}],
    "overrides": {"R13": {"name"?, "description"?, "level"?, "kind"?, "rubric"?, "question"?, "enabled"?: false}}}
-組み込み（R01〜R35）は削除できない（enabled: false で無効にする）。AI 判定の記録は作業フォルダの rule-review.json。"""
+組み込み（R01〜R37）は削除できない（enabled: false で無効にする）。AI 判定の記録は作業フォルダの rule-review.json。"""
 
 import json
 import re

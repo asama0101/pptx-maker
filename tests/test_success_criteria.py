@@ -1,6 +1,8 @@
 """設計図の成功条件（K1…）と原稿の対応（R37）の検査。"""
 
 # ruff: noqa: S101  # pytest の assert
+import re
+
 import pytest
 from pptx_maker import script_lint
 
@@ -194,3 +196,72 @@ def test_見本の原稿は見本の設計図つきで指摘ゼロ():
     d = Path(__file__).parent.parent / "plugins/pptx-maker/assets/sample"
     got = script_lint.lint((d / "script.md").read_text(encoding="utf-8"), (d / "design.md").read_text(encoding="utf-8"))
     assert got == []
+
+
+# --- consulting.evaluate への載せ方（R36・R37） ---
+
+
+def _work(tmp_path, md, design):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "script.md").write_text(md, encoding="utf-8")
+    (tmp_path / "design.md").write_text(design, encoding="utf-8")
+    slides = tmp_path / "slides"
+    slides.mkdir()
+    for nn in re.findall(r"^## S(\d\d)", md, re.MULTILINE):
+        for k in (1, 2):
+            (slides / f"{nn}-R{k}.html").write_text('<div class="pp-text">x</div>', encoding="utf-8")
+    return tmp_path
+
+
+def _status(results, rule):
+    return [x["status"] for x in results if x["rule"] == rule]
+
+
+def test_evaluate_は資料全体の_R37_を_deck_に出す(tmp_path):
+    from pptx_maker import consulting
+
+    bad = consulting.evaluate(_work(tmp_path / "a", _md({"S02": FULL, "S03": FULL}), _design(criteria=GOOD[:1])))
+    assert _status(bad["deck"], "R37") == ["ng", "ng"]  # 1 個しかない・[承認] がない
+    ok = consulting.evaluate(_work(tmp_path / "b", _md({"S02": FULL, "S03": FULL}), _design()))
+    assert _status(ok["deck"], "R37") == ["ok"]
+
+
+def test_evaluate_はページごとの_R37_を出す(tmp_path):
+    from pptx_maker import consulting
+
+    r = consulting.evaluate(_work(tmp_path, _md({"S02": ["- 図だけで伝わること: x"], "S03": FULL}), _design()))
+    assert _status(r["pages"]["02"]["deck_rules"], "R37") == ["ng"]
+    assert _status(r["pages"]["03"]["deck_rules"], "R37") == ["ok"]
+    assert "R37" not in {x["rule"] for x in r["pages"]["01"]["deck_rules"]}  # 表紙には当たらない
+
+
+def test_evaluate_は資料全体の節がない設計図に_R37_を出さない(tmp_path):
+    from pptx_maker import consulting
+
+    r = consulting.evaluate(_work(tmp_path, _md({"S02": FULL}), "## ページごと\n"))
+    assert _status(r["deck"], "R37") == []
+    assert _status(r["pages"]["02"]["deck_rules"], "R37") == []
+
+
+def test_R36_はページごとの_AI_判定で_判定がなければ_pending(tmp_path):
+    from pptx_maker import consulting
+
+    r = consulting.evaluate(_work(tmp_path, _md({"S02": FULL, "S03": FULL}), _design()))
+    got = [x for x in r["pages"]["02"]["deck_rules"] if x["rule"] == "R36"]
+    assert [(x["status"], x["by"]) for x in got] == [("pending", "AI")]
+    assert "R36" not in {x["rule"] for x in r["deck"]}  # 資料全体ではなくページごと
+
+
+def test_R37_を無効にすると_evaluate_に出ない(tmp_path):
+    import json
+
+    from pptx_maker import consulting
+
+    home = tmp_path / "home"
+    (home / "rules").mkdir(parents=True)
+    (home / "rules" / "custom.json").write_text(
+        json.dumps({"custom": [], "overrides": {"R37": {"enabled": False}}}), encoding="utf-8"
+    )
+    r = consulting.evaluate(_work(tmp_path / "w", _md({"S02": FULL, "S03": FULL}), _design(criteria=None)), home)
+    assert "R37" not in {x["rule"] for x in r["deck"]}
+    assert "R37" not in {x["rule"] for x in r["pages"]["02"]["deck_rules"]}
