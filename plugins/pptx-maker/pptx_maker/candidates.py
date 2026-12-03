@@ -14,6 +14,11 @@ from . import paths, svgids
 _NAME = re.compile(r"^(\d{2})-(R[1-4])\.html$")
 
 
+def prefixed(text: str, nn: str, key: str) -> str:
+    """断片の生の文字列に、絵（pp-picture）の SVG の id の接頭辞（`s<NN><案>-`）を付ける。`collect` と同じ規則。"""
+    return svgids.uniquify(text, f"s{nn}{key.lower()}-")
+
+
 def collect(work: Path) -> dict[str, dict[str, str]]:
     """スライド番号 → 案の名前（"R1"〜"R4"）→ 断片。不正な名前や組み合わせは、全件まとめて ValueError。"""
     d = Path(work) / "slides"
@@ -59,7 +64,7 @@ def collect(work: Path) -> dict[str, dict[str, str]]:
             text = paths.read_text(f)
             unsafe.extend(f"{nn}-{key}.html: {why}" for why in unsafe_parts(text))
             # 絵（pp-picture）の SVG の id は案ごとに一意にする（別の絵の定義に引かれて、アイコンや矢じりが消えない）
-            out.setdefault(nn, {})[key] = svgids.uniquify(text, f"s{nn}{key.lower()}-")
+            out.setdefault(nn, {})[key] = prefixed(text, nn, key)
     if unsafe:
         raise ValueError("\n".join(sorted(unsafe)) + f"\n直し方: {_FIX}")
     return out
