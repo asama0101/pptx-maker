@@ -1,0 +1,75 @@
+<!-- 用途: 同じ機器の配置の上に、正常時（実線・番号付き）と障害時（破線）の経路を重ねる図。障害点だけを強調色で示す。
+     絵（pp-picture）は 1 枚の画像として PPTX に貼られ、PowerPoint では直せない。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字。直すときは Claude に頼んで描き直す。
+     差し替える所: 機器の種類と配置（部品は parts.svg から defs に写す）・経路の曲線と番号・障害点の位置とラベル・切替の時間（無ければ xx）・凡例・data-alt・題・ヘッドメッセージ・注釈。
+     守ること: 絵の中の色は sv-f-*・sv-s-* のクラスだけ。文字は 20px（15pt）以上。強調は障害点の 1 つだけ。経路の区別は線種と番号で行い、色を足さない。矢印は 1 本ずつ別の path。機器・時間は素材のとおり（無ければ xx）。 -->
+<section class="slide" data-layout="diagram" data-type="path-overlay">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px;font-size:37px">主回線の障害時の経路</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;font-size:27px;line-height:1.35">主回線が止まっても、副回線へ xx 秒で切り替わり、通信は続く</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px;font-size:19px">同じ配置での通信経路（正常時と障害時の重ね描き）</div>
+  <div class="pp-picture" data-alt="拠点からサーバまでの通信経路の図。正常時は主回線を通る実線の矢印に 1 から 4 の番号が付き、障害時は副回線を通る破線の矢印に切り替わる。主回線の障害点が強調色のアイコンで示されている。" style="left:64px;top:224px;width:1152px;height:366px">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 366" font-size="20">
+      <defs>
+        <marker id="m-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="sv-f-accent"/>
+    </marker>
+        <symbol id="i-pc" viewBox="0 0 64 64">
+      <rect x="6" y="8" width="52" height="34" rx="3" class="sv-f-dark"/>
+      <rect x="10" y="12" width="44" height="26" class="sv-f-white"/>
+      <rect x="27" y="42" width="10" height="8" class="sv-f-mid"/>
+      <rect x="16" y="50" width="32" height="6" rx="2" class="sv-f-mid"/>
+    </symbol>
+        <symbol id="i-router" viewBox="0 0 64 64">
+      <rect x="6" y="32" width="52" height="20" rx="4" class="sv-f-accent"/>
+      <path d="M18 32 V12 M46 32 V12" class="sv-f-none sv-s-accent" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="18" cy="10" r="4" class="sv-f-mid"/><circle cx="46" cy="10" r="4" class="sv-f-mid"/>
+      <circle cx="16" cy="42" r="3" class="sv-f-white"/><circle cx="28" cy="42" r="3" class="sv-f-white"/><circle cx="40" cy="42" r="3" class="sv-f-white"/>
+    </symbol>
+        <symbol id="i-cloud" viewBox="0 0 64 64">
+      <path d="M17 48 A12 12 0 0 1 18 24 A16 16 0 0 1 48 26 A11 11 0 0 1 47 48 Z" class="sv-f-light sv-s-accent" stroke-width="3" stroke-linejoin="round"/>
+    </symbol>
+        <symbol id="i-server" viewBox="0 0 64 64">
+      <rect x="10" y="6" width="44" height="16" rx="2" class="sv-f-accent"/>
+      <rect x="10" y="24" width="44" height="16" rx="2" class="sv-f-accent"/>
+      <rect x="10" y="42" width="44" height="16" rx="2" class="sv-f-accent"/>
+      <circle cx="18" cy="14" r="2.5" class="sv-f-white"/><circle cx="18" cy="32" r="2.5" class="sv-f-white"/><circle cx="18" cy="50" r="2.5" class="sv-f-white"/>
+      <rect x="30" y="12" width="18" height="4" class="sv-f-white"/><rect x="30" y="30" width="18" height="4" class="sv-f-white"/><rect x="30" y="48" width="18" height="4" class="sv-f-white"/>
+    </symbol>
+        <symbol id="i-alert" viewBox="0 0 64 64">
+      <path d="M32 6 L60 56 H4 Z" class="sv-f-emph" stroke-linejoin="round"/>
+      <rect x="29" y="22" width="6" height="18" rx="2" class="sv-f-white"/><circle cx="32" cy="47" r="3.5" class="sv-f-white"/>
+    </symbol>
+      </defs>
+      <!-- 経路（正常時 = 実線に番号、障害時 = 破線） -->
+      <path d="M92 166 H196" class="sv-f-none sv-s-accent" stroke-width="4" marker-end="url(#m-acc)"/>
+      <path d="M272 150 C380 150 380 66 476 66" class="sv-f-none sv-s-accent" stroke-width="4" marker-end="url(#m-acc)"/>
+      <path d="M556 66 C660 66 660 150 796 150" class="sv-f-none sv-s-accent" stroke-width="4" marker-end="url(#m-acc)"/>
+      <path d="M876 166 H1006" class="sv-f-none sv-s-accent" stroke-width="4" marker-end="url(#m-acc)"/>
+      <path d="M272 182 C380 182 380 266 476 266" class="sv-f-none sv-s-accent" stroke-width="4" stroke-dasharray="10 6" marker-end="url(#m-acc)"/>
+      <path d="M556 266 C660 266 660 182 796 182" class="sv-f-none sv-s-accent" stroke-width="4" stroke-dasharray="10 6" marker-end="url(#m-acc)"/>
+      <!-- 機器 -->
+      <use href="#i-pc" x="20" y="130" width="72" height="72"/>
+      <use href="#i-router" x="200" y="130" width="72" height="72"/>
+      <use href="#i-cloud" x="480" y="30" width="72" height="72"/>
+      <use href="#i-cloud" x="480" y="230" width="72" height="72"/>
+      <use href="#i-router" x="800" y="130" width="72" height="72"/>
+      <use href="#i-server" x="1010" y="130" width="72" height="72"/>
+      <text x="56" y="226" text-anchor="middle">拠点</text>
+      <text x="236" y="226" text-anchor="middle">ルーター A</text>
+      <text x="236" y="252" text-anchor="middle" font-weight="700" class="sv-f-accent">切替 xx 秒</text>
+      <text x="836" y="226" text-anchor="middle">ルーター B</text>
+      <text x="1046" y="226" text-anchor="middle">サーバ</text>
+      <text x="516" y="22" text-anchor="middle">主回線</text>
+      <text x="516" y="326" text-anchor="middle">副回線</text>
+      <!-- 番号と障害点 -->
+      <g class="sv-f-dark"><circle cx="144" cy="166" r="16"/><circle cx="378" cy="108" r="16"/><circle cx="664" cy="108" r="16"/><circle cx="940" cy="166" r="16"/></g>
+      <g text-anchor="middle" font-weight="700" class="sv-f-white"><text x="144" y="173">1</text><text x="378" y="115">2</text><text x="664" y="115">3</text><text x="940" y="173">4</text></g>
+      <use href="#i-alert" x="566" y="14" width="44" height="44"/>
+      <text x="618" y="46" font-weight="700" class="sv-f-emph">障害点</text>
+      <!-- 凡例 -->
+      <path d="M20 350 H80" class="sv-f-none sv-s-accent" stroke-width="4"/><text x="92" y="357">正常時（番号は通信の順）</text>
+      <path d="M380 350 H440" class="sv-f-none sv-s-accent" stroke-width="4" stroke-dasharray="10 6"/><text x="452" y="357">障害時（副回線へ切替）</text>
+    </svg>
+  </div>
+  <div class="pp-text" data-part="注釈" data-note="注：強調は障害点の 1 つだけ。時間・機器は素材のとおり（無ければ xx）" data-role="caption" style="left:64px;top:598px;width:1152px;height:48px;font-size:16px">注: 実線は正常時の経路（番号は通信の順）、破線は障害時の経路。切替の時間は素材のとおり（無ければ xx）<br>→ 副回線の帯域が足りるかを確かめれば、障害時も業務を続けられる</div>
+</section>

@@ -96,7 +96,7 @@ def test_部品の全断片を測って_textLost_が0件(pkg, tmp_path):
         m = sec.search(re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8"), flags=re.S))
         if m:
             secs.append((f.relative_to(comp).as_posix(), m.group(0)))
-    assert len(secs) == 17
+    assert len(secs) == 22
     base = tmp_path / "out" / ".pptx-maker-source" / "deck"
     initdir.init(base, template_path=None, force=False, footer=None)
     work = paths.resolve_work(base)

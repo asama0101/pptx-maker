@@ -1,0 +1,30 @@
+<!-- 用途: 量の差を帯の長さで見せる図。現行と改善後を同じ軸に並べ、削減分を点線の枠で示す（工数・コスト・件数・時間など）。
+     絵（pp-picture）は 1 枚の画像として PPTX に貼られ、PowerPoint では直せない。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字。直すときは Claude に頼んで描き直す。
+     差し替える所: 帯の長さ（比率に合わせて width を変える。軸の 1 目盛りは 110px）・ラベルの値（無ければ xx）・削減分の文言・data-alt・題・ヘッドメッセージ・注釈。帯が 3 本以上になるときは y を 120px ずつずらす。
+     守ること: 絵の中の色は sv-f-*・sv-s-* のクラスだけ。文字は 20px（15pt）以上。強調は削減分の枠 1 つだけ。長さは値に比例させる（比率は素材のとおり。無ければ形だけ描き、値は xx）。 -->
+<section class="slide" data-layout="diagram" data-type="proportion-bar">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px;font-size:37px">月次集計の工数</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;font-size:27px;line-height:1.35">月次集計の工数は xx 時間から xx 時間に、約 1/4 に減る</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px;font-size:19px">月次集計の工数（現行と改善後。同じ軸の比較）</div>
+  <div class="pp-picture" data-alt="月次集計の工数を帯の長さで比べた図。現行の長い帯に対し、改善後は約 1/4 の短い帯で、削減分が強調色の点線の枠で示されている。" style="left:64px;top:224px;width:1152px;height:366px">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 366" font-size="20">
+      <!-- 軸（0 から 1 目盛りごと） -->
+      <path d="M200 290 H1090" class="sv-f-none sv-s-line" stroke-width="3"/>
+      <path d="M200 282 V298 M310 282 V298 M420 282 V298 M530 282 V298 M640 282 V298 M750 282 V298 M860 282 V298 M970 282 V298 M1080 282 V298" class="sv-f-none sv-s-line" stroke-width="3"/>
+      <text x="200" y="338">1 目盛り = xx 時間</text>
+      <!-- 現行 -->
+      <text x="100" y="112" text-anchor="middle" font-weight="700">現行</text>
+      <rect x="200" y="70" width="880" height="64" rx="6" class="sv-f-mid"/>
+      <text x="640" y="112" text-anchor="middle" font-weight="700" class="sv-f-white">xx 時間</text>
+      <!-- 改善後 -->
+      <text x="100" y="232" text-anchor="middle" font-weight="700">改善後</text>
+      <rect x="200" y="190" width="220" height="64" rx="6" class="sv-f-accent"/>
+      <text x="310" y="232" text-anchor="middle" font-weight="700" class="sv-f-white">xx 時間</text>
+      <path d="M420 134 V190" class="sv-f-none sv-s-line" stroke-width="2" stroke-dasharray="3 7" stroke-linecap="round"/>
+      <rect x="420" y="190" width="660" height="64" rx="6" class="sv-f-none sv-s-emph" stroke-width="4" stroke-dasharray="10 6"/>
+      <text x="750" y="232" text-anchor="middle" font-weight="700" class="sv-f-emph">削減分（現行の 3/4）</text>
+    </svg>
+  </div>
+  <div class="pp-text" data-part="注釈" data-note="注：強調は削減分の 1 つだけ。長さは値に比例させる。値は素材のとおり（無ければ xx）" data-role="caption" style="left:64px;top:598px;width:1152px;height:48px;font-size:16px">注: 帯の長さは工数に比例。値は素材のとおり（無ければ xx）<br>→ 集計の自動化で削減分を別の作業に回せるため、来期の人員計画を見直す</div>
+</section>

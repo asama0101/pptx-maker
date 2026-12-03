@@ -716,3 +716,30 @@ def test_readme_の長さは_140_行以内():
     lines = read(REPO / "README.md").splitlines()
     n = sum(1 for x in lines if "![" not in x and "<img" not in x)
     assert n <= 140, n
+
+
+PICTURES = sorted((PKG / "assets" / "components" / "pictures").glob("*.html"))
+
+
+@pytest.mark.parametrize("name", [p.stem for p in PICTURES])
+def test_絵の見本の名前が_components_と_picture_craft_に載っている(name):
+    assert f"`{name}`" in read(PKG / "references" / "components.md")
+    assert f"`{name}`" in read(PKG / "references" / "picture-craft.md")
+
+
+@pytest.mark.parametrize("heading", ["## 図の設計の手順", "## 題材と表現の対応表", "## 見本の使い方"])
+def test_picture_craft_に図の設計の節がある(heading):
+    assert heading in read(PKG / "references" / "picture-craft.md").splitlines()
+
+
+def test_picture_craft_に素材に構造があるときの一言提案が残っていない():
+    assert "一言提案" not in read(PKG / "references" / "picture-craft.md")
+
+
+@pytest.mark.parametrize(
+    "name", ["proportion-bar", "impact-timeline", "layers-bandwidth", "path-overlay", "payback-curve"]
+)
+def test_9_種の作法の表に新しい見本の行がある(name):
+    text = read(PKG / "references" / "picture-craft.md")
+    section = text.split("## 9 種の作法", 1)[1].split("\n## ", 1)[0]
+    assert f"（`{name}`）" in section

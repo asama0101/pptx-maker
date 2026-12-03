@@ -1,0 +1,26 @@
+<!-- 用途: 障害の影響の広がりを、時間軸の上に面積で重ねる図。発生・検知・復旧の時刻と、検知の遅れ（括弧）を示す。
+     絵（pp-picture）は 1 枚の画像として PPTX に貼られ、PowerPoint では直せない。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字。直すときは Claude に頼んで描き直す。
+     差し替える所: 発生・検知・復旧の x 位置（時間に比例）と時刻のラベル（無ければ xx:xx）・面積の形（影響の大きさの推移）・括弧のラベル・data-alt・題・ヘッドメッセージ・注釈。
+     守ること: 絵の中の色は sv-f-*・sv-s-* のクラスだけ。文字は 20px（15pt）以上。強調は検知の遅れの括弧 1 つだけ。x 位置は時間に比例させる。時刻・件数は素材のとおり（無ければ xx）。 -->
+<section class="slide" data-layout="diagram" data-type="impact-timeline">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px;font-size:37px">障害の影響範囲</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;font-size:27px;line-height:1.35">検知が xx 分遅れたため、影響が最大 xx 件まで広がった</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px;font-size:19px">影響の大きさの推移（発生から復旧まで。面積が影響の大きさ）</div>
+  <div class="pp-picture" data-alt="障害の発生から復旧までの時間軸に、影響の大きさを面積で重ねた図。発生から検知までの遅れが強調色の括弧で示され、検知の頃に影響が最大になっている。" style="left:64px;top:224px;width:1152px;height:366px">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 366" font-size="20">
+      <text x="100" y="30">影響の大きさ（面積）</text>
+      <path d="M300 290 L300 250 C420 245 540 160 640 120 C760 120 820 220 900 290 Z" class="sv-f-light sv-s-accent" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M100 290 H1100" class="sv-f-none sv-s-line" stroke-width="3"/>
+      <path d="M300 290 V300 M620 290 V300 M900 290 V300" class="sv-f-none sv-s-line" stroke-width="3"/>
+      <text x="300" y="335" text-anchor="middle">発生 xx:xx</text>
+      <text x="620" y="335" text-anchor="middle">検知 xx:xx</text>
+      <text x="900" y="335" text-anchor="middle">復旧 xx:xx</text>
+      <text x="770" y="100" text-anchor="middle">影響 最大 xx 件</text>
+      <!-- 検知の遅れ（強調 1 点） -->
+      <path d="M300 78 V62 H620 V78" class="sv-f-none sv-s-emph" stroke-width="4" stroke-linejoin="round"/>
+      <text x="460" y="44" text-anchor="middle" font-weight="700" class="sv-f-emph">検知まで xx 分</text>
+    </svg>
+  </div>
+  <div class="pp-text" data-part="注釈" data-note="注：強調は検知の遅れの 1 つだけ。時刻・件数は素材のとおり（無ければ xx）" data-role="caption" style="left:64px;top:598px;width:1152px;height:48px;font-size:16px">注: x 軸は時間に比例。時刻・件数は素材のとおり（無ければ xx）<br>→ 検知を早める監視を入れれば、影響が広がる前に抑えられる</div>
+</section>

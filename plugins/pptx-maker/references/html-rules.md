@@ -61,7 +61,7 @@
 - `NN` はページ番号 2 桁。文言・数字は案の間で同じにする。
 - `assets/components/` の断片は**見本**。写してもよいが、なぞらない（見本の一覧と型の説明は、同じ 3 章で読む）。グラフだけは `data-chart` で書く（ネイティブのグラフにするため。グラフは `data-chart` で書き、絵（SVG）で描かない）。
 - 断片に `<script>`・`<iframe>`・`<meta>`・`<title>`・`<textarea>`・`<style>` 内の `<`・CDATA・`<!-->` 型のコメント・CSS のバックスラッシュと `image(`・`expression(`・`on*=` 属性・外部 URL・`javascript:`・`mailto:`・`tel:` は書かない。コメントや本文でも `<meta` などは書けない（`review-page`・`choices-import`・`finalize` がエラーで止める。当たった語はメッセージに出る）。画像・URL は作業フォルダの相対パスと `#id`、`data:image/` だけ。細則は上の「HTML の書き方」。
-- **絵**: 書き方・4 種の作法・素材の読み方・聞くことは、絵を描くときに読む絵の作法。素材が薄いときは、描く前に `AskUserQuestion` で聞く。図 1 枚だけの依頼も、表紙と絵のページの 2 枚で、この流れで作る。
+- **絵**: 書き方・図の設計の手順・9 種の作法・素材の読み方・聞くことは、絵を描くときに読む絵の作法。素材が薄いときは、描く前に `AskUserQuestion` で聞く。図 1 枚だけの依頼も、表紙と絵のページの 2 枚で、この流れで作る。
 - 最低限:
   - 1 枚 = `<section class="slide" data-layout="…">`（1280×720px）。部品は `pp-text`・`pp-shape`・`pp-line`・`pp-image`・`pp-table`・`pp-chart`・`pp-picture` だけ。**ほかのクラスは PPTX に出ない**。
   - 色は無彩色＋基調 1 色＋強調 1〜2 色の範囲（資料全体で数える。蛍光色は使わない。文字のコントラストは 4.5 以上）。`theme.css` の色の変数は使っても使わなくてもよい。題とヘッドメッセージの文字（既定は題 37px・リード 27px・BIZ UDPゴシック・左寄せ）は固定で、`chromeSpec` で検査される。変えるときは `<元データ>/rules.json`（`{"title": {"size_px", "align"}, "lead": {…}}`。`size_px` は theme.css に反映、`align` は検査だけ、フォントは固定）に書く。本文 14pt（約 19px）・注記 10pt（14px）以上、大きさは `data-role` か `var(--fs-*)`。

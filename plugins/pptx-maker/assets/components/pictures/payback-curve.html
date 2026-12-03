@@ -1,0 +1,27 @@
+<!-- 用途: 累積の損益の曲線に、基準の線と回収点を重ねる図。赤字の面と黒字の面を濃淡で分け、社内基準の線の内側で回収できるかを示す。
+     絵（pp-picture）は 1 枚の画像として PPTX に貼られ、PowerPoint では直せない。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字。直すときは Claude に頼んで描き直す。
+     差し替える所: 曲線の形（C のベジェ。ゼロ線 y=200 と交わる x が回収点）・回収点の位置と円・基準の線の x・ラベルの値（無ければ xx）・data-alt・題・ヘッドメッセージ・注釈。曲線の面（赤字・黒字）は、ゼロ線と交わる点で曲線を分けて閉じる。
+     守ること: 絵の中の色は sv-f-*・sv-s-* のクラスだけ。文字は 20px（15pt）以上。強調は回収点の 1 つだけ。回収点の x は曲線とゼロ線の交点に合わせる。年数・金額は素材のとおり（無ければ xx）。 -->
+<section class="slide" data-layout="diagram" data-type="payback-curve">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px;font-size:37px">投資の回収</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;font-size:27px;line-height:1.35">投資は xx 年で回収でき、社内基準（xx 年）の内に収まる</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px;font-size:19px">累積の損益の推移（回収点と社内基準の比較）</div>
+  <div class="pp-picture" data-alt="累積の損益の曲線の図。初めは赤字の面が広がり、基準の線より手前で損益がゼロを超え、回収点が強調色の丸で示されている。以降は黒字の面が広がる。" style="left:64px;top:224px;width:1152px;height:366px">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 366" font-size="20">
+      <path d="M100 200 C260 376 547 354 860 200 Z" class="sv-f-light"/>
+      <path d="M860 200 C939 161 1020 114 1100 60 L1100 200 Z" class="sv-f-soft"/>
+      <path d="M100 200 H1100" class="sv-f-none sv-s-line" stroke-width="3"/>
+      <path d="M100 200 C260 376 547 354 860 200 C939 161 1020 114 1100 60" class="sv-f-none sv-s-accent" stroke-width="4"/>
+      <path d="M980 44 V330" class="sv-f-none sv-s-text" stroke-width="3" stroke-dasharray="10 6"/>
+      <text x="980" y="30" text-anchor="middle">社内基準 xx 年</text>
+      <text x="480" y="270" text-anchor="middle">投資が先行（赤字）</text>
+      <text x="1012" y="170">黒字</text>
+      <text x="1010" y="228">損益 ±0</text>
+      <circle cx="860" cy="200" r="11" class="sv-f-emph"/>
+      <text x="800" y="165" text-anchor="middle" font-weight="700" class="sv-f-emph">回収点 xx 年</text>
+      <text x="100" y="352">横軸: 経過年</text>
+    </svg>
+  </div>
+  <div class="pp-text" data-part="注釈" data-note="注：強調は回収点の 1 つだけ。年数・金額は素材のとおり（無ければ xx）" data-role="caption" style="left:64px;top:598px;width:1152px;height:48px;font-size:16px">注: 曲線の形は仮。年数・金額は素材のとおり（無ければ xx）<br>→ 回収が基準内に収まるため、投資を承認できる</div>
+</section>

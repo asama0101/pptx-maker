@@ -14,7 +14,17 @@ from pptx_maker import paths, svgids
 
 from tests._flow import finalize_all, write_slide
 
-SAMPLE_NAMES = ["traffic-flow", "network", "failure", "annotate"]
+SAMPLE_NAMES = [
+    "traffic-flow",
+    "network",
+    "failure",
+    "annotate",
+    "proportion-bar",
+    "impact-timeline",
+    "payback-curve",
+    "layers-bandwidth",
+    "path-overlay",
+]
 
 slow = pytest.mark.slow
 
@@ -111,7 +121,7 @@ def test_全見本を1つの資料にビルドすると違反が0件で各スラ
     assert rc == 0, out + err
     assert json.loads(out)["violations"] == []
     prs = Presentation(str(base.parent.parent / "demo.pptx"))
-    assert len(prs.slides) == 4
+    assert len(prs.slides) == len(SAMPLE_NAMES)
     for s in prs.slides:
         assert len([x for x in s.shapes if x.name == "pp-picture"]) == 1
 
@@ -278,6 +288,9 @@ def test_parts_svgは正しいXMLで必要なidを持ち色はクラスだけで
         "i-internet",
         "i-alert",
         "i-doc",
+        "i-rack",
+        "i-building",
+        "i-shield",
         "m-acc",
         "m-emph",
     }
@@ -285,12 +298,16 @@ def test_parts_svgは正しいXMLで必要なidを持ち色はクラスだけで
     assert re.findall(r'(?:fill|stroke)="(?!none)[^"]*"', text) == []  # 色はクラスだけ
 
 
-def test_見本のsymbolは部品ライブラリと一致する(pkg, sample):
+@pytest.mark.parametrize("name", SAMPLE_NAMES)
+def test_見本のsymbolとmarkerは部品ライブラリと一致する(pkg, pictures, name):
+    sample = (pictures / f"{name}.html").read_text(encoding="utf-8")
     parts = (pkg / "assets" / "pictures" / "parts.svg").read_text(encoding="utf-8")
-    sids = re.findall(r'<symbol id="([^"]+)"', sample)
-    assert sids, "見本に symbol がありません"
-    for sid in sids:
-        assert f'<symbol id="{sid}"' in parts
-        a = re.search(rf'<symbol id="{sid}".*?</symbol>', sample, re.S).group(0)
-        b = re.search(rf'<symbol id="{sid}".*?</symbol>', parts, re.S).group(0)
+    found = [("symbol", i) for i in re.findall(r'<symbol id="([^"]+)"', sample)]
+    found += [("marker", i) for i in re.findall(r'<marker id="([^"]+)"', sample)]
+    if not found:
+        pytest.skip("部品を使わない見本")
+    for tag, sid in found:
+        assert f'<{tag} id="{sid}"' in parts
+        a = re.search(rf'<{tag} id="{sid}".*?</{tag}>', sample, re.S).group(0)
+        b = re.search(rf'<{tag} id="{sid}".*?</{tag}>', parts, re.S).group(0)
         assert re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b), sid
