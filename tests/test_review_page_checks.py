@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 import pytest
-from pptx_maker import choices, cli, consulting, fragcheck, initdir, paths, review_page
+from pptx_maker import choices, cli, consulting, fragcheck, initdir, paths, review_page, rulebook
 
 from tests._flow import write_slide
 from tests.test_review_page_render import CLIP
@@ -39,6 +39,24 @@ def _work(tmp_path: Path, small=SMALL) -> Path:
     write_slide(work / "slides", "03", CLOSING)
     (work / "script.md").write_text(SCRIPT, encoding="utf-8")
     return work
+
+
+PIC = '<div class="pp-picture" data-alt="図" style="left:64px;top:300px;width:600px;height:200px">x</div>\n'
+
+
+def gate_ok(work: Path, nn: str = "02") -> None:
+    """そのページを、ゲート（R17・R35・R36・R37）の NG も判定待ちもない状態にする。
+    原稿に図表の欄を足し、断片に絵を足し、R35・R36 を ok で記録する。"""
+    md = paths.read_text(work / "script.md")
+    if "- 図表:" not in md:
+        md = md.replace("- 図だけで伝わること:", "- 図表: 表 — 比較\n- 図だけで伝わること:")
+        (work / "script.md").write_text(md, encoding="utf-8")
+    for k in ("R1", "R2"):
+        f = work / "slides" / f"{nn}-{k}.html"
+        f.write_text(f.read_text(encoding="utf-8").replace("</section>", PIC + "</section>"), encoding="utf-8")
+    rulebook.import_reviews(
+        work, {"reviews": [{"rule": r, "page": nn, "status": "ok", "message": ""} for r in ("R35", "R36")]}
+    )
 
 
 def _status(r, nn, key, rid):

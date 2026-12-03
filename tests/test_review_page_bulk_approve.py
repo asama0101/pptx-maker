@@ -7,7 +7,7 @@ import pytest
 from pptx_maker import cli, review_page
 
 from tests._flow import write_slide
-from tests.test_review_page_checks import CLOSING, COVER, SCRIPT, _work
+from tests.test_review_page_checks import CLOSING, COVER, SCRIPT, _work, gate_ok
 from tests.test_review_page_render import CLIP
 
 
@@ -19,6 +19,7 @@ def page(tmp_path):
     write_slide(work / "slides", "01", COVER)
     write_slide(work / "slides", "03", CLOSING)
     (work / "script.md").write_text(SCRIPT, encoding="utf-8")
+    gate_ok(work)
     review_page.build(work, measure=False)
     with sync_playwright() as p:
         browser = p.chromium.launch()
