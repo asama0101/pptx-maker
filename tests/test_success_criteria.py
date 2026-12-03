@@ -32,8 +32,7 @@ def _md(pages):
         out += (
             f"## {sid} 本文\n- layout: content\n- 題: 本文\n- 章名: 何が変わるか\n- ヘッドメッセージ: {HEAD}\n"
             "- 本文:\n  - 要点\n- 主役の図表: 表 — 集計時間の前後を並べる\n- 読み手にさせたいこと: 承認する\n"
-            + "".join(f"{line}\n" for line in extra)
-            + "\n"
+            "- 図表: 表 — 集計時間の前後を並べる\n" + "".join(f"{line}\n" for line in extra) + "\n"
         )
     return out
 
@@ -265,3 +264,17 @@ def test_R37_を無効にすると_evaluate_に出ない(tmp_path):
     r = consulting.evaluate(_work(tmp_path / "w", _md({"S02": FULL, "S03": FULL}), _design(criteria=None)), home)
     assert "R37" not in {x["rule"] for x in r["deck"]}
     assert "R37" not in {x["rule"] for x in r["pages"]["02"]["deck_rules"]}
+
+
+def test_図表の欄がないと止める():
+    md = _md({"S02": FULL, "S03": FULL}).replace("- 図表: 表 — 集計時間の前後を並べる\n", "", 1)
+    msg = "S02: 図表がありません（絵/<種類>・型（表・グラフ・自由設計）・「なし（理由: …）」のどれかで書く）"
+    assert msg in script_lint.lint(md, _design())
+    assert msg not in _page(FULL)  # 欄がある（_md の既定は表）
+
+
+@pytest.mark.parametrize("value", ["なし", "なし（理由: ）", "なし — 文字だけで足りる"])
+def test_理由のないなしは止める(value):
+    msg = "S02: 図表が「なし」だけです。理由を「図表: なし（理由: …）」の形で書いてください"
+    assert msg in _page([*FULL, f"- 図表: {value}"])
+    assert msg not in _page([*FULL, "- 図表: なし（理由: 定義の説明だけのため）"])

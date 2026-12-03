@@ -363,7 +363,11 @@ def _success_findings(md: str, design: str | None) -> list[dict]:
         if not _text(f.get("図だけで伝わること")).strip():
             page("図だけで伝わること（1 文）がありません")
         fig = _text(f.get("図表")).strip()
-        if fig.startswith(("文字のみ", "箇条書き")):
+        if not fig:
+            page("図表がありません（絵/<種類>・型（表・グラフ・自由設計）・「なし（理由: …）」のどれかで書く）")
+        elif fig.startswith("なし") and not re.match(r"なし[（(]理由[:：]\s*\S.*[)）]", fig):
+            page("図表が「なし」だけです。理由を「図表: なし（理由: …）」の形で書いてください")
+        elif fig.startswith(("文字のみ", "箇条書き")):
             page(
                 "図表が「文字のみ」「箇条書き」です。図・表・グラフにするか、「図表: なし（理由: …）」と書いてください"
             )
