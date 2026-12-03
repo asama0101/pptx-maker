@@ -14,7 +14,15 @@ from pptx_maker import paths, svgids
 
 from tests._flow import finalize_all, write_slide
 
-SAMPLE_NAMES = ["traffic-flow", "network", "failure", "annotate"]
+SAMPLE_NAMES = [
+    "traffic-flow",
+    "network",
+    "failure",
+    "annotate",
+    "proportion-bar",
+    "impact-timeline",
+    "payback-curve",
+]
 
 slow = pytest.mark.slow
 
@@ -111,7 +119,7 @@ def test_全見本を1つの資料にビルドすると違反が0件で各スラ
     assert rc == 0, out + err
     assert json.loads(out)["violations"] == []
     prs = Presentation(str(base.parent.parent / "demo.pptx"))
-    assert len(prs.slides) == 4
+    assert len(prs.slides) == len(SAMPLE_NAMES)
     for s in prs.slides:
         assert len([x for x in s.shapes if x.name == "pp-picture"]) == 1
 
