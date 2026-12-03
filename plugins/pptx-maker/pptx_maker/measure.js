@@ -185,6 +185,13 @@
         // 絵: インライン SVG を 1 枚の画像にして貼る（画像にするのは measure.py）。ここでは位置と代替テキストだけを測る。
         const e = base(el, 'picture', idx);
         e.alt = el.dataset.alt || '';
+        // 絵の中の文字の実寸（描画されるものだけ。viewBox の拡大縮小は getScreenCTM の倍率で反映する）
+        e.texts = [...el.querySelectorAll('svg text')].flatMap((t) => {
+          const m = t.getScreenCTM && t.getScreenCTM();
+          const r = t.getBoundingClientRect();
+          if (!m || !r.width || !r.height) return [];
+          return [{ size_px: px(getComputedStyle(t).fontSize) * Math.hypot(m.a, m.b), text: t.textContent.trim().slice(0, 20) }];
+        });
         return e;
       }
       if (el.classList.contains('pp-chart')) {

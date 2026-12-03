@@ -83,9 +83,10 @@ LibreOffice は使わない。Playwright MCP は、案の選択ページを開�
 | 文字の欠け | `textLost` | HTML の書き方のせいで、文字が PPTX に入らない |
 | ヘッダー・フッターの領域 | `keepout` | テンプレートのヘッダー・フッターの領域に部品が入っている |
 | 文字の小ささ | `fontMin`・`pptxFontMin` | 本文 14pt 未満、注記 10pt 未満（`pptxFontMin` は書き出した PPTX で調べる） |
+| 絵の文字・代替テキスト | `pictureText`・`pictureAlt` | 絵の中の文字が実寸 20px 未満、または `data-alt` が空 |
 | 図形の種類 | `shapeKind` | `data-shape` が `rect`・`round`・`ellipse`・`triangle` のどれでもない |
 
-`build` が `check_model`（測ったモデル）と `check_pptx`（できた PPTX）で検査する。ルールは `overflow`・`overlap`・`textLost`・`keepout`・`fontMin` と、`outOfSlide`・`shapeKind`・`pptxBounds`・`pptxFontMin`（`references/check-rules.md`）。不正な `data-chart` は `build` が `エラー:` で止める。`lint-script` は原稿の書式と題（20 字以内の名詞句）、ヘッドメッセージの規則、論点の個数を検査する。利用者が書くファイルは UTF-8（BOM 付きも可）。
+`build` が `check_model`（測ったモデル）と `check_pptx`（できた PPTX）で検査する。ルールは `overflow`・`overlap`・`textLost`・`keepout`・`fontMin`・`pictureText`・`pictureAlt` と、`outOfSlide`・`shapeKind`・`pptxBounds`・`pptxFontMin`（`references/check-rules.md`）。不正な `data-chart` は `build` が `エラー:` で止める。`lint-script` は原稿の書式と題（20 字以内の名詞句）、ヘッドメッセージの規則、論点の個数を検査する。利用者が書くファイルは UTF-8（BOM 付きも可）。
 
 古い作業フォルダは `base.css`・`theme.css`・`chart-preview.js` が `init` 時の写しなので、プラグイン側の更新を反映するには `init-overwrite` をやり直す。v1.x の作業フォルダ（`answers-*.md`・`-d2` の断片・`NN-R.html` など）は未対応で、`finalize`・`review-page` が旧い名前を挙げて止まる。
 

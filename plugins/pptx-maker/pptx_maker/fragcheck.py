@@ -10,6 +10,7 @@ RULE_OF = {
     "chromeSpec": "R20",
     "orphanLine": "R20",
     "fontMin": "R26",
+    "pictureText": "R26",
     "pptxFontMin": "R26",
     "colorRange": "R23",
     "colorNeon": "R23",
