@@ -133,3 +133,37 @@ def test_図読みタブは選んだ案に追従し_往復しても状態が変�
 def test_図読みタブはルール表示がないときは出ない(tmp_path):
     with _open(tmp_path, with_script=False) as pg:
         assert pg.is_hidden("#rv-tab-reading")
+
+
+def _goal_text(pg, nn="02"):
+    pg.evaluate(f"document.querySelector('#pg-{nn} .rv-prules').open = true")
+    return pg.inner_text(f"#pg-{nn} .rv-prules .rv-goal")
+
+
+@pytest.mark.slow
+def test_このページのルールに紐づく成功条件と図だけで伝わることが出る(tmp_path):
+    with _open(tmp_path) as pg:
+        text = _goal_text(pg)
+        assert "K1 [理解] 現状が図だけで共有できる" in text
+        assert "K2 [承認] 打ち手が図の比較だけで承認できる" in text
+        assert "図だけで伝わること　集計時間が半分になる" in text
+        _reading(pg)
+        card = pg.inner_text('#rv-reading .rv-read-card[data-nn="02"]')
+        assert "K1 [理解] 現状が図だけで共有できる" in card
+        assert "集計時間が半分になる" in card
+
+
+@pytest.mark.slow
+def test_成功条件が設計図にない番号でも落ちない(tmp_path):
+    with _open(tmp_path, script=SCRIPT.replace("K1,K2,K3", "K1,K9")) as pg:
+        text = _goal_text(pg)
+        assert "K1 [理解] 現状が図だけで共有できる" in text
+        assert "K9" in text
+        assert "K9 [" not in text
+        assert pg.errors == []
+
+
+@pytest.mark.slow
+def test_付録のページは付録と出る(tmp_path):
+    with _open(tmp_path, script=SCRIPT.replace("K1,K2,K3", "付録")) as pg:
+        assert "付録" in _goal_text(pg)

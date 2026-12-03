@@ -139,6 +139,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 .rv-read-head { display:grid; gap:2px; color:var(--rv-fg); text-decoration:none; }
 .rv-read-head b { font-size:15px; } .rv-read-head span { font-size:14px; color:var(--rv-mut); }
 .rv-reading { max-width:980px; }
+.rv-goal { display:grid; gap:2px; font-size:13px; padding:6px 2px; }
 .rv-read-none { font-size:15px; font-weight:700; }
 .rv-vert-closing { background:var(--rv-surface); border:1px solid var(--rv-line); border-radius:8px; padding:10px 14px; font-size:14px; }
 @media (max-width:820px) {
@@ -625,10 +626,23 @@ function badges(nn, k) {
   if (RV.pages[nn]) t.push("ルール OK " + c.ok + "／注意 " + (c.ng + c.warn));
   return h("div", {class: "rv-badges"}, t.map(function (x) { return h("span", {text: x}); }));
 }
+// 紐づく成功条件（設計図の K1…。設計図にない番号は番号だけ）と、図だけで伝わること。本文のページだけ
+function goalEl(nn) {
+  var r = RV.vertical.rows.filter(function (x) { return x.nn === nn; })[0];
+  if (!r) return null;
+  var ks = r.ks.map(function (k) {
+    var c = RV.vertical.criteria.filter(function (x) { return x.id === k; })[0];
+    return c ? c.id + (c.tag ? " [" + c.tag + "]" : "") + " " + c.text : k;
+  });
+  return h("div", {class: "rv-goal"}, [
+    h("div", {}, [h("b", {text: "紐づく成功条件　"}), document.createTextNode(ks.length ? ks.join(" / ") : "（なし）")]),
+    h("div", {}, [h("b", {text: "図だけで伝わること　"}), document.createTextNode(r.fig || "（なし）")])
+  ]);
+}
 // 各ページの「このページのルール」: 選んでいる案の検査結果と、コメント欄へ定型文を足すボタン
 function prules(nn, ta) {
   var sum = h("summary"), body = h("tbody"), key = null;
-  var el = h("details", {class: "rv-prules"}, [sum, h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [
+  var el = h("details", {class: "rv-prules"}, [sum, goalEl(nn), h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [
     h("thead", {}, [h("tr", {}, [h("th", {text: "ルール"}), h("th", {text: "判定者"}), h("th", {text: "対象"}), h("th", {text: "結果"}), h("th", {text: "内容"}), h("th")])]), body])])]);
   syncs.push(function () {
     var k = shown(nn);
@@ -745,6 +759,7 @@ function renderReading() {
     if (!k) card.appendChild(h("p", {class: "rvnote", text: "案が未選択です"}));
     else if (m && m.visual === false) card.appendChild(h("p", {class: "rvnote rv-read-none", text: "図なし（この案には、主役の図表がありません）"}));
     else card.appendChild(h("div", {class: "rv-reading"}, [frame(nn, k)]));
+    card.appendChild(goalEl(nn));
     box.appendChild(card);
   });
   flush();
