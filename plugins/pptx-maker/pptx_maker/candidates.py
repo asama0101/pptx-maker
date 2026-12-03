@@ -346,7 +346,8 @@ _VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link"
 
 
 def variant_meta(html: str) -> dict:
-    """案のバッジ用の値: 主役の種類（kind）・強調の数（emph）・文字量（chars）。"""
+    """案のバッジ用の値: 主役の種類（kind）・強調の数（emph）・文字量（chars）・
+    主役の図表があるか（visual。R17 と同じ判定）。"""
     tags = re.findall(r"<[^>]*>", html)
     parts = {m.group(1) for t in tags if (m := _PART_TAG.search(t))}
     shapes = sum(1 for t in tags if re.search(r"""class\s*=\s*["'][^"']*\bpp-(?:shape|line)(?![\w-])""", t))
@@ -364,4 +365,9 @@ def variant_meta(html: str) -> dict:
         kind = "文章"
     p = _PpTextChars()
     p.feed(html)
-    return {"kind": kind, "emph": sum(1 for t in tags if _EMPH.search(t)), "chars": p.chars}
+    return {
+        "kind": kind,
+        "emph": sum(1 for t in tags if _EMPH.search(t)),
+        "chars": p.chars,
+        "visual": _has_main_visual(html),
+    }
