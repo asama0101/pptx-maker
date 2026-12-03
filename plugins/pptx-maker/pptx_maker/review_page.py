@@ -197,8 +197,8 @@ var RV = JSON.parse(document.getElementById("rv-data").textContent);  // ルー�
 var HUM = RV ? RV.human : [];  // 人の確認の項目（有効な人のルール）。承認したページは、これを確認したものとする（本文スライドだけ）
 var BODY = {};
 if (RV) RV.vertical.rows.forEach(function (r) { BODY[r.nn] = true; });
-// --- 編集モード（文言・位置の直し）: 断片の文字列から数えた番号（fragedit.parts と同じ規則）で要素を指す ---
-var PPKIND = /^pp-(text|shape|line|image|table|chart|picture)$/, GEO = ["left", "top", "width", "height"];
+// --- 編集モード（文言の直し）: 断片の文字列から数えた番号（fragedit.parts と同じ規則）で要素を指す ---
+var PPKIND = /^pp-(text|shape|line|image|table|chart|picture)$/;
 function ppKind(el) {
   var t = (el.getAttribute("class") || "").split(/\\s+/);
   for (var i = 0; i < t.length; i++) { var m = PPKIND.exec(t[i]); if (m) return m[1]; }
@@ -217,18 +217,22 @@ function ownTexts(el) {  // 入れ子の pp-* の中を除く、空白だけで�
 function partsOf(html) {
   var doc = new DOMParser().parseFromString(html, "text/html");
   return ppEls(doc).map(function (el, i) {
-    var nested = false, st = {}, m, re = /([^;:]+):([^;]*)/g, sa = el.getAttribute("style") || "";
+    var nested = false;
     for (var a = el.parentElement; a; a = a.parentElement) if (ppKind(a)) nested = true;
-    while ((m = re.exec(sa))) st[m[1].trim().toLowerCase()] = m[2].trim();
-    return {i: i, kind: ppKind(el), nested: nested, fixed: el.hasAttribute("data-chrome") || el.hasAttribute("data-ph"), style: st, texts: ownTexts(el).map(function (n) { return n.nodeValue; })};
+    return {i: i, kind: ppKind(el), nested: nested, fixed: el.hasAttribute("data-chrome") || el.hasAttribute("data-ph"), texts: ownTexts(el).map(function (n) { return n.nodeValue; })};
   });
 }
-function cleanEdits(nn, e) {  // 今ある案で、断片の指紋が今と同じ編集だけを残す
+function cleanEdits(nn, e) {  // 今ある案で、断片の指紋が今と同じ編集だけを残す。位置・大きさの項目（廃止）は捨て、文言（text）の項目だけを残す
   var o = {};
   if (!e || typeof e !== "object") return o;
   Object.keys(e).forEach(function (k) {
-    var x = e[k];
-    if (P[nn].keys.indexOf(k) >= 0 && x && typeof x === "object" && x.ef === (FR[nn] || {})[k] && x.items && typeof x.items === "object" && Object.keys(x.items).length) o[k] = {ef: x.ef, items: x.items};
+    var x = e[k], items = {};
+    if (!(P[nn].keys.indexOf(k) >= 0 && x && typeof x === "object" && x.ef === (FR[nn] || {})[k] && x.items && typeof x.items === "object")) return;
+    Object.keys(x.items).forEach(function (i) {
+      var it = x.items[i];
+      if (it && typeof it === "object" && Array.isArray(it.text)) items[i] = {text: it.text};
+    });
+    if (Object.keys(items).length) o[k] = {ef: x.ef, items: items};
   });
   return o;
 }
@@ -261,7 +265,7 @@ try {
   });
 } catch (e) {}
 var SHEET = null;  // 同じ CSS を案ごとに複製しないよう、1 枚のシートを全 shadow root で共有する
-var EDITCSS = ".rv-sel{outline:1px dashed #2b7de9;outline-offset:1px}.rv-box{outline:2px solid #2b7de9;outline-offset:1px}.rv-handle{position:absolute;width:12px;height:12px;background:#2b7de9;border:2px solid #fff;box-sizing:border-box;cursor:se-resize;touch-action:none;z-index:99}[contenteditable]{outline:2px solid #e98b2b;cursor:text}";
+var EDITCSS = "[contenteditable]{outline:2px solid #e98b2b;cursor:text}";
 BASE += "\\n" + EDITCSS;
 try { SHEET = new CSSStyleSheet(); SHEET.replaceSync(BASE); } catch (e) { SHEET = null; }
 // 要素を作る。文字は必ず textContent で入れる（断片の題・案の特徴を HTML として解釈しない）
@@ -301,7 +305,6 @@ function paint(sh, nn, k) {  // 断片を入れ、編集を反映してから、
   applyEdits(sh, nn, k);
   sh.querySelectorAll(".pp-chart").forEach(drawChart);
   if (window.__arrows) window.__arrows(sh);
-  if (!sh.host.closest(".rv-reading")) decorate(sh, nn, k);  // 図読みの枠には、編集の選択の印を出さない
   if (sh.host.closest(".rv-reading")) {  // 図読み: 本文と注釈だけを隠す（見た目だけ。題・ヘッド・図の部品は残す）
     var st = document.createElement("style");
     st.textContent = READ_CSS;
@@ -317,7 +320,6 @@ function applyEdits(sh, nn, k) {
   Object.keys(e.items).forEach(function (key) {
     var it = e.items[key], el = els[+key], p = ps[+key];
     if (!el || !p) return;
-    GEO.forEach(function (g) { if (typeof it[g] === "number") el.style.setProperty(g, it[g] + "px"); });
     if (it.text) {
       var ns = ownTexts(el);
       if (ns.length !== p.texts.length || ns.length !== it.text.length) return;
@@ -333,7 +335,6 @@ function setEdit(nn, k, i, patch) {
   var ps = partsOf(P[nn].c[k]), p = ps[i], e = S[nn].edits[k] || {ef: FR[nn][k], items: {}};
   if (!p) return;
   var it = Object.assign({}, e.items[i], patch);
-  GEO.forEach(function (g) { if (g in it && parseFloat(p.style[g]) === it[g]) delete it[g]; });
   if (it.text && it.text.length === p.texts.length && it.text.every(function (t, j) { return t === p.texts[j]; })) delete it.text;
   if (Object.keys(it).length) e.items[i] = it; else delete e.items[i];
   if (Object.keys(e.items).length) S[nn].edits[k] = e; else delete S[nn].edits[k];
@@ -342,31 +343,10 @@ function setEdit(nn, k, i, patch) {
   refresh();
 }
 window.__rvEdit = {parts: partsOf, set: setEdit};
-// --- 編集モードの操作: 選択・ドラッグ移動・ハンドルでのリサイズ・矢印キー・ダブルクリックでの文言編集（大きな表示の、選んでいる案だけ） ---
-var SEL = null, DRAG = null, DONE = "PPTX に反映するには、Claude に渡して、再承認してください";
+// --- 編集モードの操作: ダブルクリックでの文言編集（大きな表示の、選んでいる案だけ。部品の移動・リサイズは廃止） ---
+var DONE = "PPTX に反映するには、Claude に渡して、再承認してください";
 function editing(nn) { return $("pg-" + nn).classList.contains("rv-editing"); }
-function caps(nn, k, i) {
-  var p = partsOf(P[nn].c[k])[i], st = p ? p.style : {}, free = p && !p.nested && !p.fixed;
-  return {p: p, move: !!(free && "left" in st && "top" in st), size: !!(free && "width" in st && "height" in st)};
-}
 function editNote(nn, msg) { var e = $("pg-" + nn).querySelector(".rv-edit-note"); if (e) e.textContent = msg; }
-function decorate(sh, nn, k) {  // 選択の印（rv-sel）と、右下のハンドル。画面だけの部品で、断片・PPTX には出ない
-  [].forEach.call(sh.querySelectorAll(".rv-handle"), function (e) { e.remove(); });
-  [].forEach.call(sh.querySelectorAll(".rv-sel"), function (e) { e.classList.remove("rv-sel", "rv-box"); });
-  if (!SEL || SEL.nn !== nn || SEL.k !== k || !editing(nn)) return;
-  var el = ppEls(sh)[SEL.i];
-  if (!el) return;
-  var c = caps(nn, k, SEL.i);
-  el.classList.add("rv-sel");
-  if (c.move) el.classList.add("rv-box");
-  if (!c.size) return;
-  var hr = sh.host.getBoundingClientRect(), er = el.getBoundingClientRect(), sc = hr.width / 1280;
-  var hd = h("div", {class: "rv-handle", "data-h": "se"});
-  hd.style.left = ((er.right - hr.left) / sc - 6) + "px";
-  hd.style.top = ((er.bottom - hr.top) / sc - 6) + "px";
-  sh.appendChild(hd);
-}
-function select(sh, nn, k, i) { SEL = i === null ? null : {nn: nn, k: k, i: i}; decorate(sh, nn, k); }
 function ppOf(sh, t) {  // クリックされた要素を含む、いちばん内側の pp-* 要素の番号
   for (var e = t; e && e !== sh; e = e.parentNode) if (e.nodeType === 1 && ppKind(e)) return ppEls(sh).indexOf(e);
   return -1;
@@ -393,76 +373,22 @@ function startText(sh, nn, k, i, el) {
 }
 function wireEdit(sh, nn, k) {
   var live = function () { return editing(nn) && shown(nn) === k && sh.host.isConnected; };
-  sh.addEventListener("pointerdown", function (e) {
-    if (!live() || e.button !== 0) return;
-    var t = e.composedPath()[0], sc = sh.host.parentNode.clientWidth / 1280, el;
-    if (t.classList && t.classList.contains("rv-handle")) {
-      el = ppEls(sh)[SEL.i];
-      DRAG = {sh: sh, nn: nn, k: k, i: SEL.i, el: el, size: true, x: e.clientX, y: e.clientY, sc: sc, a: parseFloat(el.style.width), b: parseFloat(el.style.height)};
-      e.preventDefault();
-      return;
-    }
-    var i = ppOf(sh, t);
-    if (i < 0) { select(sh, nn, k, null); return; }
-    el = ppEls(sh)[i];
-    if (el.isContentEditable) return;  // 文字の編集中は、キャレットの操作に任せる
-    select(sh, nn, k, i);
-    if (caps(nn, k, i).move) {
-      DRAG = {sh: sh, nn: nn, k: k, i: i, el: el, size: false, x: e.clientX, y: e.clientY, sc: sc, a: parseFloat(el.style.left), b: parseFloat(el.style.top)};
-      e.preventDefault();
-    }
-  });
   sh.addEventListener("dblclick", function (e) {
     if (!live()) return;
     var i = ppOf(sh, e.composedPath()[0]);
     if (i < 0) return;
     var el = ppEls(sh)[i];
     if (ppKind(el) !== "text" || el.isContentEditable) return;
-    select(sh, nn, k, i);
     startText(sh, nn, k, i, el);
   });
 }
-document.addEventListener("pointermove", function (e) {
-  if (!DRAG) return;
-  var d = DRAG, dx = Math.round((e.clientX - d.x) / d.sc), dy = Math.round((e.clientY - d.y) / d.sc);
-  d.v = d.size ? [Math.max(0, d.a + dx), Math.max(0, d.b + dy)] : [d.a + dx, d.b + dy];  // 幅・高さは負にしない
-  d.el.style.setProperty(d.size ? "width" : "left", d.v[0] + "px");
-  d.el.style.setProperty(d.size ? "height" : "top", d.v[1] + "px");
-  decorate(d.sh, d.nn, d.k);
-});
-function dragEnd(cancel) {
-  var d = DRAG;
-  if (!d) return;
-  DRAG = null;
-  if (!d.v) return;  // 動かさなかったクリック: 作り直さない（ダブルクリックの対象が消えないように）
-  if (cancel || (d.v[0] === d.a && d.v[1] === d.b)) { paint(d.sh, d.nn, d.k); return; }
-  setEdit(d.nn, d.k, d.i, d.size ? {width: d.v[0], height: d.v[1]} : {left: d.v[0], top: d.v[1]});
-  editNote(d.nn, DONE);
-}
-document.addEventListener("pointerup", function () { dragEnd(false); });
-document.addEventListener("pointercancel", function () { dragEnd(true); });
-document.addEventListener("keydown", function (e) {
-  if (!SEL || DRAG || !editing(SEL.nn) || shown(SEL.nn) !== SEL.k) return;
-  var a = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
-  if (!a || /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "")) return;
-  var fr = FRAMES.filter(function (f) { return f[1] === SEL.nn && f[2] === SEL.k && f[0].host.isConnected && f[0].host.parentNode.parentNode.classList.contains("rvbig"); })[0];
-  var el = fr && ppEls(fr[0])[SEL.i];
-  if (!el || el.isContentEditable || !caps(SEL.nn, SEL.k, SEL.i).move) return;
-  e.preventDefault();
-  var n = e.shiftKey ? 10 : 1;
-  setEdit(SEL.nn, SEL.k, SEL.i, {left: parseFloat(el.style.left) + a[0] * n, top: parseFloat(el.style.top) + a[1] * n});
-  editNote(SEL.nn, DONE);
-});
 function toggleEdit(nn) {
-  var on = $("pg-" + nn).classList.toggle("rv-editing");
-  if (!on && SEL && SEL.nn === nn) SEL = null;
-  FRAMES.forEach(function (f) { if (f[1] === nn && f[0].host.isConnected) decorate(f[0], nn, f[2]); });
+  $("pg-" + nn).classList.toggle("rv-editing");
   refresh();
 }
 function resetEdits(nn) {
   var k = shown(nn);
   delete S[nn].edits[k];
-  SEL = null;
   touch(nn);
   FRAMES.forEach(function (f) { if (f[1] === nn && f[2] === k && f[0].host.isConnected) paint(f[0], nn, k); });
   editNote(nn, "");
