@@ -276,3 +276,16 @@ def test_図表が絵でないページは見ない():
 def test_絵に表が混ざる案も絵の案に数える():
     mixed = _PIC + '<div class="pp-table"></div>'
     assert candidates.picture_share_warnings({"02": {"R1": mixed, "R2": _TXT}}, {"02": "絵/自由 — x"}) == []
+
+
+@pytest.mark.parametrize(
+    ("html", "visual"),
+    [
+        ('<div class="pp-text">文だけ</div>', False),
+        ('<div class="pp-chart" data-chart="{}"></div>', True),
+        ('<div class="pp-picture" data-alt="a"><svg></svg></div>', True),
+        (_boxes(8), True),
+    ],
+)
+def test_variant_meta_の_visual_は主役の図表の有無(html, visual):
+    assert candidates.variant_meta(html)["visual"] is visual

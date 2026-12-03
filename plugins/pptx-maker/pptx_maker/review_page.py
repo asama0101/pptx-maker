@@ -135,6 +135,12 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 .rv-cs { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--rv-line); background:var(--rv-surface); color:var(--rv-fg); border-radius:18px; padding:4px 12px 4px 8px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
 .rv-cs[aria-pressed="true"] { border-color:var(--rv-acc); box-shadow:0 0 0 2px var(--rv-acc); font-weight:700; }
 .rv-chip { width:14px; height:14px; border-radius:50%; border:1px solid #0003; display:inline-block; }
+.rv-read-card { background:var(--rv-surface); border:1px solid var(--rv-line); border-radius:10px; padding:14px 18px; display:grid; gap:10px; min-width:0; }
+.rv-read-head { display:grid; gap:2px; color:var(--rv-fg); text-decoration:none; }
+.rv-read-head b { font-size:15px; } .rv-read-head span { font-size:14px; color:var(--rv-mut); }
+.rv-reading { max-width:980px; }
+.rv-goal { display:grid; gap:2px; font-size:13px; padding:6px 2px; }
+.rv-read-none { font-size:15px; font-weight:700; }
 .rv-vert-closing { background:var(--rv-surface); border:1px solid var(--rv-line); border-radius:8px; padding:10px 14px; font-size:14px; }
 @media (max-width:820px) {
   .rvA { grid-template-columns:1fr; }
@@ -154,6 +160,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
       <button class="rv-tab" type="button" role="tab" id="rv-tab-pick" data-tab="pick">案の選択</button>
       <button class="rv-tab" type="button" role="tab" id="rv-tab-rules" data-tab="rules">ルール一覧</button>
       <button class="rv-tab" type="button" role="tab" id="rv-tab-vert" data-tab="vert">縦読み</button>
+      <button class="rv-tab" type="button" role="tab" id="rv-tab-reading" data-tab="reading">図読み</button>
     </nav>
     <div class="rv-color" id="rv-color-panel"></div>
     <div class="rv-out" id="rv-out">
@@ -171,6 +178,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
   <div class="rvA" id="rv-pick"><nav id="nav"></nav><main id="pages"></main></div>
   <div class="rv-panel" id="rv-rules" hidden></div>
   <div class="rv-panel" id="rv-vert" hidden></div>
+  <div class="rv-panel" id="rv-reading" hidden></div>
 </div>
 <script type="application/json" id="data">__DATA__</script>
 <script type="application/json" id="rv-data">__RULES__</script>
@@ -293,8 +301,14 @@ function paint(sh, nn, k) {  // 断片を入れ、編集を反映してから、
   applyEdits(sh, nn, k);
   sh.querySelectorAll(".pp-chart").forEach(drawChart);
   if (window.__arrows) window.__arrows(sh);
-  decorate(sh, nn, k);
+  if (!sh.host.closest(".rv-reading")) decorate(sh, nn, k);  // 図読みの枠には、編集の選択の印を出さない
+  if (sh.host.closest(".rv-reading")) {  // 図読み: 本文と注釈だけを隠す（見た目だけ。題・ヘッド・図の部品は残す）
+    var st = document.createElement("style");
+    st.textContent = READ_CSS;
+    sh.appendChild(st);
+  }
 }
+var READ_CSS = '.pp-text[data-role="body"], .pp-text[data-role="caption"] { visibility:hidden; }';
 function applyEdits(sh, nn, k) {
   var e = S[nn].edits[k];
   if (!e) return;
@@ -612,10 +626,23 @@ function badges(nn, k) {
   if (RV.pages[nn]) t.push("ルール OK " + c.ok + "／注意 " + (c.ng + c.warn));
   return h("div", {class: "rv-badges"}, t.map(function (x) { return h("span", {text: x}); }));
 }
+// 紐づく成功条件（設計図の K1…。設計図にない番号は番号だけ）と、図だけで伝わること。本文のページだけ
+function goalEl(nn) {
+  var r = RV.vertical.rows.filter(function (x) { return x.nn === nn; })[0];
+  if (!r) return null;
+  var ks = r.ks.map(function (k) {
+    var c = RV.vertical.criteria.filter(function (x) { return x.id === k; })[0];
+    return c ? c.id + (c.tag ? " [" + c.tag + "]" : "") + " " + c.text : k;
+  });
+  return h("div", {class: "rv-goal"}, [
+    h("div", {}, [h("b", {text: "紐づく成功条件　"}), document.createTextNode(ks.length ? ks.join(" / ") : "（なし）")]),
+    h("div", {}, [h("b", {text: "図だけで伝わること　"}), document.createTextNode(r.fig || "（なし）")])
+  ]);
+}
 // 各ページの「このページのルール」: 選んでいる案の検査結果と、コメント欄へ定型文を足すボタン
 function prules(nn, ta) {
   var sum = h("summary"), body = h("tbody"), key = null;
-  var el = h("details", {class: "rv-prules"}, [sum, h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [
+  var el = h("details", {class: "rv-prules"}, [sum, goalEl(nn), h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [
     h("thead", {}, [h("tr", {}, [h("th", {text: "ルール"}), h("th", {text: "判定者"}), h("th", {text: "対象"}), h("th", {text: "結果"}), h("th", {text: "内容"}), h("th")])]), body])])]);
   syncs.push(function () {
     var k = shown(nn);
@@ -651,7 +678,7 @@ function prules(nn, ta) {
   });
   return el;
 }
-var tabs = {pick: $("rv-pick"), rules: $("rv-rules"), vert: $("rv-vert")};
+var tabs = {pick: $("rv-pick"), rules: $("rv-rules"), vert: $("rv-vert"), reading: $("rv-reading")};
 function goTab(name) {
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
@@ -659,6 +686,7 @@ function goTab(name) {
   $("rv-out").hidden = name !== "pick";
   if (name === "rules") renderRules();
   if (name === "vert") renderVert();
+  if (name === "reading") renderReading();
 }
 function cellOf(rid, nn) {  // ルールのセル: [status, message]。nn が null なら「全体」
   var ids = RV.vertical.rows.map(function (r) { return r.nn; }).filter(function (n) { return P[n]; });
@@ -716,6 +744,30 @@ function renderRules() {
   });
   [legend, detail, h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [h("thead", {}, [head]), body])])].forEach(function (x) { box.appendChild(x); });
 }
+// 図読み: 本文と注釈を隠して、題・ヘッドメッセージと図だけを並べる。選んでいる案を見せる（承認できるかを確かめる）
+function renderReading() {
+  var box = $("rv-reading");
+  [].forEach.call(box.querySelectorAll(".rvf"), function (f) { ro.unobserve(f); });  // 前の描画の枠を、監視と枠の一覧から外す（往復で積み上げない）
+  box.textContent = "";
+  FRAMES = FRAMES.filter(function (f) { return f[0].host.isConnected; });
+  SHADOWS = SHADOWS.filter(function (sh) { return sh.host.isConnected; });
+  box.appendChild(h("p", {class: "rvnote", text: "本文と注釈を隠して、題・ヘッドメッセージと図だけを並べます。ここだけを読んで、承認できるかを確かめてください（選んでいる案を見せます）。"}));
+  RV.vertical.rows.forEach(function (r) {
+    var nn = r.nn;
+    if (!P[nn]) return;
+    var k = S[nn].pick, m = k && RV.meta[nn] ? RV.meta[nn][k] : null;
+    var head = h("a", {href: "#pg-" + nn, class: "rv-read-head"}, [h("b", {text: "S" + nn + "　" + r.title}), h("span", {text: r.head})]);
+    head.addEventListener("click", function (e) { e.preventDefault(); goPage(nn); });
+    var card = h("section", {class: "rv-read-card", "data-nn": nn}, [head]);
+    if (!k) card.appendChild(h("p", {class: "rvnote", text: "案が未選択です"}));
+    else if (m && m.visual === false) card.appendChild(h("p", {class: "rvnote rv-read-none", text: "図なし（この案には、主役の図表がありません）"}));
+    else card.appendChild(h("div", {class: "rv-reading"}, [frame(nn, k)]));
+    card.appendChild(goalEl(nn));
+    box.appendChild(card);
+  });
+  flush();
+}
+window.__rvFrameCount = function () { return [FRAMES.length, SHADOWS.length]; };  // 検査用: 枠の一覧の長さ
 function renderVert() {
   var box = $("rv-vert"), body = h("tbody");
   box.textContent = "";

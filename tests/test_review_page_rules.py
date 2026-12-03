@@ -228,3 +228,34 @@ def test_color_panel_shows_only_on_the_pick_tab(page):
     assert page.is_hidden("#rv-color-panel")
     page.click("#rv-tab-pick")
     assert page.is_visible("#rv-color-panel")
+
+
+_CRIT_DESIGN = (
+    "## 資料全体\n- 成功条件:\n  - K1 [理解] 現状が図だけで共有できる\n  - K2 [承認] 打ち手が図の比較だけで承認できる\n"
+) + DESIGN
+
+
+def test_縦読みの行に図だけで伝わることと成功条件の番号が入る(tmp_path):
+    script = SCRIPT.replace(
+        "- 題: 件数の推移\n", "- 題: 件数の推移\n- 成功条件: K1,K2\n- 図だけで伝わること: 件数が半分になる\n", 1
+    )
+    data = _rules_data(review_page.build(_work(tmp_path, script, _CRIT_DESIGN)).read_text(encoding="utf-8"))
+    row = data["vertical"]["rows"][0]
+    assert row["ks"] == ["K1", "K2"]
+    assert row["fig"] == "件数が半分になる"
+    assert data["vertical"]["criteria"] == [
+        {"id": "K1", "tag": "理解", "text": "現状が図だけで共有できる"},
+        {"id": "K2", "tag": "承認", "text": "打ち手が図の比較だけで承認できる"},
+    ]
+
+
+def test_付録のページは_ks_が付録になる(tmp_path):
+    script = SCRIPT.replace("- 題: 件数の推移\n", "- 題: 件数の推移\n- 成功条件: 付録\n", 1)
+    data = _rules_data(review_page.build(_work(tmp_path, script, _CRIT_DESIGN)).read_text(encoding="utf-8"))
+    assert data["vertical"]["rows"][0]["ks"] == ["付録"]
+
+
+def test_設計図に成功条件がなくても_縦読みは落ちない(tmp_path):
+    data = _rules_data(review_page.build(_work(tmp_path)).read_text(encoding="utf-8"))
+    row = data["vertical"]["rows"][0]
+    assert (row["ks"], row["fig"], data["vertical"]["criteria"]) == ([], "", [])

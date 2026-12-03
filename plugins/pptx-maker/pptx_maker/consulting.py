@@ -599,13 +599,23 @@ def _connectives(design: str | None) -> dict[str, str]:
     return out
 
 
+def _page_criteria(fields) -> list[str]:
+    """ページの「成功条件」欄が指す番号（K1, K2…を番号順に。付録は「付録」だけ）。"""
+    ks, appendix = script_lint._page_links(fields)  # noqa: SLF001
+    if ks:
+        return sorted(ks, key=lambda k: int(k[1:]))
+    return ["付録"] if appendix else []
+
+
 def vertical_reading(work) -> dict:
-    """縦読みの表示用データ: 本文スライドの {nn, title, head, issue, conn} と、裏表紙の本文の要点（closing）。"""
+    """縦読みの表示用データ: 本文スライドの {nn, title, head, issue, conn, fig, ks}、設計図の成功条件（criteria）、
+    裏表紙の本文の要点（closing）。fig は「図だけで伝わること」、ks は紐づく成功条件の番号（付録は ["付録"]）。"""
     work = Path(work)
     md = _read(work / "script.md")
     if md is None:
         raise ValueError(f"{work / 'script.md'} がありません")
-    conn = _connectives(_read(work / "design.md"))
+    design = _read(work / "design.md")
+    conn = _connectives(design)
     rows, closing = [], ""
     for s in script_lint.parse(md):
         f = s["fields"]
@@ -618,11 +628,13 @@ def vertical_reading(work) -> dict:
                     "head": script_lint._text(f.get("ヘッドメッセージ")),  # noqa: SLF001
                     "issue": script_lint._text(f.get("論点")),  # noqa: SLF001
                     "conn": conn.get(s["id"], ""),
+                    "fig": script_lint._text(f.get("図だけで伝わること")).strip(),  # noqa: SLF001
+                    "ks": _page_criteria(f),
                 }
             )
         elif layout == "closing":
             closing = script_lint._text(f.get("本文"))  # noqa: SLF001
-    return {"rows": rows, "closing": closing}
+    return {"rows": rows, "closing": closing, "criteria": script_lint.success_criteria(design)}
 
 
 def pending_ai(work, home=None) -> list[str]:
