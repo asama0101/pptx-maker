@@ -342,11 +342,37 @@ def _success_findings(md: str, design: str | None) -> list[dict]:
                 f"（ページに「- 成功条件: {c['id']}」を書くか、設計図の成功条件を直す）"
             )
     m = _DECISION_LINE.search(section)
-    page = re.search(r"S\d{2}", m.group(1)) if m else None
-    if page:
+    decision = re.search(r"S\d{2}", m.group(1)) if m else None
+    if decision:
         for c in criteria:
-            if c["tag"] == "承認" and c["id"] not in linked.get(page.group(0), set()):
-                deck(f"[承認] の成功条件 {c['id']} が、求める決定のページ（{page.group(0)}）に紐づいていません")
+            if c["tag"] == "承認" and c["id"] not in linked.get(decision.group(0), set()):
+                deck(f"[承認] の成功条件 {c['id']} が、求める決定のページ（{decision.group(0)}）に紐づいていません")
+
+    known = {c["id"] for c in criteria}
+    for s in body:
+        sid, f = s["id"], s["fields"]
+
+        def page(message, sid=sid):
+            out.append({"rule": "R37", "slide": sid, "message": f"{sid}: {message}"})
+
+        ids, appendix = _page_links(f)
+        if not ids and not appendix:
+            page("成功条件がありません（「- 成功条件: K1,K2」の形で書く。付録なら「- 成功条件: 付録」）")
+        for k in sorted(ids - known):
+            page(f"成功条件 {k} は設計図にありません")
+        if not _text(f.get("図だけで伝わること")).strip():
+            page("図だけで伝わること（1 文）がありません")
+        fig = _text(f.get("図表")).strip()
+        if fig.startswith(("文字のみ", "箇条書き")):
+            page(
+                "図表が「文字のみ」「箇条書き」です。図・表・グラフにするか、「図表: なし（理由: …）」と書いてください"
+            )
+        elif fig.startswith("絵/"):
+            kind = re.split(r"[\s—―:：（(]", fig[2:], maxsplit=1)[0]
+            if kind not in PICTURE_KINDS:
+                page(f"絵の種類 {kind!r} は使えません（{', '.join(PICTURE_KINDS)}）")
+            if not _text(f.get("図の設計")).strip():
+                page("図表が絵/ のページには「図の設計」（主張の種類・選んだ表現・理由）が必要です")
     return out
 
 

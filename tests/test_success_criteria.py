@@ -125,3 +125,72 @@ def test_資料全体の節がない設計図_1枚物は検査しない():
     md = _md(OK_PAGES)
     assert _r37(md, "## ページごと\n### S02 本文\n- 題: x\n") == []
     assert _r37(md, None) == []
+
+
+# --- ページごとの検査（成功条件・図だけで伝わること・図表・図の設計） ---
+
+FULL = ["- 成功条件: K1,K2", "- 図だけで伝わること: 工数が半分になる"]
+
+
+def _page(extra):
+    """S02 だけ extra を差し替えた原稿を lint した結果（S03 は常にそろっている）。"""
+    return script_lint.lint(_md({"S02": extra, "S03": FULL}), _design())
+
+
+def test_本文ページに成功条件がないと指摘する():
+    msg = "S02: 成功条件がありません（「- 成功条件: K1,K2」の形で書く。付録なら「- 成功条件: 付録」）"
+    assert msg in _page(["- 図だけで伝わること: x"])
+    assert msg not in _page(["- 成功条件: 付録", "- 図だけで伝わること: x"])
+    assert not any(m.startswith("S01:") and "成功条件" in m for m in _page(FULL))  # 表紙は対象外
+
+
+def test_存在しない成功条件を指すと指摘する():
+    assert "S02: 成功条件 K9 は設計図にありません" in _page(["- 成功条件: K1,K9", "- 図だけで伝わること: x"])
+
+
+@pytest.mark.parametrize("links", ["K1,K2", "付録"], ids=["本編", "付録"])
+def test_図だけで伝わることがないと指摘する(links):
+    assert "S02: 図だけで伝わること（1 文）がありません" in _page([f"- 成功条件: {links}"])
+    assert "S02: 図だけで伝わること（1 文）がありません" not in _page(FULL)
+
+
+@pytest.mark.parametrize("kind", ["network", "自由"])
+def test_絵のページには図の設計が要る(kind):
+    msg = "S02: 図表が絵/ のページには「図の設計」（主張の種類・選んだ表現・理由）が必要です"
+    assert msg in _page([*FULL, f"- 図表: 絵/{kind} — 構成を見せる"])
+    assert msg not in _page(
+        [*FULL, f"- 図表: 絵/{kind} — 構成を見せる", "- 図の設計: 経路 — 重ね描き — 正常と障害を比べるため"]
+    )
+
+
+def test_絵の種類名は決まった集合だけ():
+    design_line = "- 図の設計: 量の差 — 面積 — 差を見せるため"
+    kinds = (
+        "traffic-flow, network, failure, annotate, proportion-bar, "
+        "impact-timeline, layers-bandwidth, path-overlay, payback-curve, 自由"
+    )
+    assert f"S02: 絵の種類 'ふしぎ' は使えません（{kinds}）" in _page([*FULL, "- 図表: 絵/ふしぎ — x", design_line])
+    for ok in ("自由", "payback-curve"):
+        assert not any("絵の種類" in m for m in _page([*FULL, f"- 図表: 絵/{ok} — x", design_line]))
+
+
+@pytest.mark.parametrize("value", ["文字のみ — 定義だけのため", "箇条書き — 要点を並べる"])
+def test_文字のみの図表は止める(value):
+    msg = "S02: 図表が「文字のみ」「箇条書き」です。図・表・グラフにするか、「図表: なし（理由: …）」と書いてください"
+    assert msg in _page([*FULL, f"- 図表: {value}"])
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["なし（理由: 定義の説明だけのため）", "自由設計 — x", "表 — x", "グラフ/waterfall — x"],
+)
+def test_ほかの図表の書き方は図表の指摘が出ない(value):
+    assert not any(m.startswith("S02:") and "図表が" in m for m in _page([*FULL, f"- 図表: {value}"]))
+
+
+def test_見本の原稿は見本の設計図つきで指摘ゼロ():
+    from pathlib import Path
+
+    d = Path(__file__).parent.parent / "plugins/pptx-maker/assets/sample"
+    got = script_lint.lint((d / "script.md").read_text(encoding="utf-8"), (d / "design.md").read_text(encoding="utf-8"))
+    assert got == []
