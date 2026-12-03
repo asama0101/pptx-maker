@@ -7,6 +7,7 @@
 | spec/review-page-approval-and-output.md | 案の選択ページの改修（資料全体の確認の廃止・注意の強調・保存先の指定） |
 | spec/pptx-chat-edit.md | edit スキル（作成後の PPTX をチャットで直す・取り込む）と、グラフをネイティブにする規則 |
 | spec/review-page-close-and-vertical.md | 案の選択ページの動作確認の修正（build 後にタブを閉じる・縦読みの接続語の列）と、変えない 2 件 |
+| spec/diagram-first-success-criteria.md | 図を伝達の主役にし、目的を成功条件に分けて、ページとの対応を検査し `finalize` で止める（R36・R37 の追加、見本 5 本、図読みタブ） |
 
 ## ADR（なぜそう決めたか）
 | 文書 | 決定 |
