@@ -14,7 +14,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import candidates, choices, color_sets, consulting, paths
+from . import candidates, choices, color_sets, consulting, paths, reslide
 
 # 題の文字数の上限（左の一覧と見出しに出す）
 TITLE_CHARS = 24
@@ -32,7 +32,7 @@ _MIME = {
 _IMG_TAG = re.compile(r"<(img|image)\b(?:[^>\x22']|\x22[^\x22]*\x22|'[^']*')*>", re.IGNORECASE)
 _DATA_URI = re.compile(r"data:[\w.+/-]+;base64,[A-Za-z0-9+/=]+")
 _VARIANT = re.compile(r"\bdata-variant\s*=\s*\x22([^\x22]*)\x22")
-_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP|OUTDIR)__")
+_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP|OUTDIR|FIXED)__")
 # shadow root には body がないので、スライドの文字の書体と色は :host から継承させる
 _HOST_CSS = (
     ":host{font-family:'BIZ UDPGothic','BIZ UDPゴシック','BIZ UDGothic','Yu Gothic','Meiryo',sans-serif;"
@@ -62,6 +62,16 @@ button { font:inherit; color:inherit; cursor:pointer; }
 .rvA nav { position:sticky; top:calc(var(--rvh, 64px) + 8px); display:grid; gap:2px; }
 .rvA nav a { display:grid; grid-template-columns:14px 28px 1fr; gap:6px; align-items:center; padding:7px 10px; border-radius:6px; color:inherit; text-decoration:none; }
 .rvA nav a:hover { background:var(--rv-soft); }
+.rv-sl-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+.rv-sl-row > a { flex:1 1 0; min-width:0; }
+.rv-sl-row .rv-sl-btn { font:inherit; font-size:12px; padding:1px 6px; border:1px solid var(--rv-line); border-radius:4px; background:var(--rv-bg); color:inherit; cursor:pointer; }
+.rv-sl-row .rv-sl-btn:disabled { opacity:.35; cursor:default; }
+.rv-sl-handle { cursor:grab; color:var(--rv-mut); user-select:none; padding:0 2px; }
+.rv-sl-new, .rv-sl-mark { font-size:11px; color:var(--rv-mut); }
+.rv-sl-row.rv-sl-gone > a { opacity:.45; }
+.rv-sl-row.rv-sl-gone .rv-sl-mark { color:var(--rv-ng, #c0392b); font-weight:600; }
+.rv-sl-row.rv-sl-over { outline:2px dashed var(--rv-sel); }
+.rv-sl-ask { flex-basis:100%; font-size:12px; display:flex; gap:6px; align-items:center; padding-left:18px; }
 .rvA nav b { font-size:13px; } .rvA nav span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
 .rvA nav em { grid-column:3; font-style:normal; font-size:12px; color:var(--rv-mut); }
 .rvA main { display:grid; gap:22px; min-width:0; }
@@ -155,6 +165,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
     <p class="rv-apnote" id="rv-approve-note">承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします</p>
     <p class="rv-apnote rv-local-note">このページは、開いたブラウザにだけ編集を保存します</p>
+    <p class="rvmsg rv-sl-note" id="rv-sl-note" hidden>並びの変更あり。Claude に渡して取り込んでから承認してください</p>
     <p class="rvmsg" id="st"></p>
     <p class="rvmsg" id="rv-bulk-msg" role="status"></p>
     <textarea class="rvout" id="out" readonly hidden></textarea>
@@ -178,6 +189,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     <p>終わったら「Claude に渡す」を押して、コピーされた内容をチャットに貼り付けてください。<b>貼り付けたあとは、Claude が作り直したページを開き直してください</b>（古いページから渡した内容は、受け取れません）。</p>
   </div>
   <div class="rvA" id="rv-pick"><nav id="nav"></nav><main id="pages"></main></div>
+  <p class="rv-apnote" id="rv-sl-tabnote" hidden>並べ替え・削除は、取り込むまで反映されません（この表示は今の並びです）</p>
   <div class="rv-panel" id="rv-rules" hidden></div>
   <div class="rv-panel" id="rv-vert" hidden></div>
   <div class="rv-panel" id="rv-reading" hidden></div>
@@ -192,6 +204,7 @@ var INIT = __STATE__;
 var FR = __FR__;  // 各スライド・各案の断片の指紋（choices.fragment_hash）。承認が、見た断片に結びつくように、承認に持たせる
 var STAMP = "__STAMP__";
 var OUTDIR = __OUTDIR__;  // 今の保存先（template.json の out_dir。なければ今までの出力先）
+var FIXED = __FIXED__;  // 動かせない・削除できないページ（表紙と裏表紙）の番号
 (function () {
 var PAGES = JSON.parse(document.getElementById("data").textContent);
 var FRAMES = [], P = {}, S = {}, order = [], syncs = [], pending = [], SHADOWS = [];
@@ -266,6 +279,20 @@ try {
     }
   });
 } catch (e) {}
+// --- 並べ替え・削除（一覧の操作）。今の番号の並び order と、削除の集合 del。取り込むまで元データは変わらない ---
+var SL0 = order.slice(), SKEY = "pptx-maker-slides:" + STAMP;
+var SL = {order: SL0.slice(), del: {}};
+function slidesValid(x) {  // 番号の集合が今と同じで、固定ページが元の位置にあり、削除は実在する固定でない番号だけ
+  if (!x || !Array.isArray(x.order) || !x.del || typeof x.del !== "object") return false;
+  if (x.order.length !== SL0.length || SL0.some(function (n) { return x.order.indexOf(n) < 0; })) return false;
+  if (FIXED.some(function (n) { return x.order.indexOf(n) !== SL0.indexOf(n); })) return false;
+  return Object.keys(x.del).every(function (n) { return x.del[n] === true && SL0.indexOf(n) >= 0 && FIXED.indexOf(n) < 0; });
+}
+try { var sl0 = JSON.parse(localStorage.getItem(SKEY) || "null"); if (slidesValid(sl0)) SL = {order: sl0.order, del: sl0.del}; } catch (e) {}
+function slidesChanged() { return Object.keys(SL.del).length > 0 || SL.order.join() !== SL0.join(); }
+function slidesOps() {  // 渡す形。order は削除を除いた並び、delete は削除する番号（昇順）
+  return {order: SL.order.filter(function (n) { return !SL.del[n]; }), "delete": Object.keys(SL.del).sort()};
+}
 var SHEET = null;  // 同じ CSS を案ごとに複製しないよう、1 枚のシートを全 shadow root で共有する
 var EDITCSS = "[contenteditable]{outline:2px solid #e98b2b;cursor:text}";
 BASE += "\\n" + EDITCSS;
@@ -418,6 +445,7 @@ function info(nn) {
 function refresh() {
   syncs.forEach(function (f) { f(); });
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  try { localStorage.setItem(SKEY, JSON.stringify(SL)); } catch (e) {}
 }
 function shown(nn) { return S[nn].pick || P[nn].keys[0]; }
 function vname(k) { return k; }
@@ -473,7 +501,16 @@ function gateNote(nn) {  // 個別承認のカードの警告。NG は「直さ�
   if (pe.length) s += (s ? " " : "") + pe.map(function (x) { return x.rule; }).join("・") + " の AI 判定がまだです。承認のあとで判定を記録すれば finalize できます。";
   return s;
 }
+function syncSlideNote() {  // 並びの変更があるときの注意（帯・一括承認・タブ）
+  var c = slidesChanged();
+  $("rv-sl-note").hidden = !c;
+  $("rv-bulk").disabled = c;
+  $("rv-bulk").title = c ? "並びの変更を取り込んでから承認してください" : "案を選んであり、コメントがなく、編集がないページを、まとめて承認します";
+  $("rv-sl-tabnote").hidden = !c || (curTab || "pick") === "pick";
+}
+syncs.push(syncSlideNote);
 function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
+  if (slidesChanged()) return;  // 並びの変更中は承認しない（押せなくしてあるうえでの二重の防御）
   var done = [], why = {edits: [], comment: [], gate: [], nopick: []};
   order.forEach(function (nn) {
     var s = S[nn];
@@ -490,6 +527,69 @@ function bulkApprove() {  // 案を選んであり、コメントが空で、編
 }
 function confirmed(nn) { return !!BODY[nn] && S[nn].status === "approved"; }  // 人の確認は承認で済む（本文のページだけ）
 var nav = $("nav"), main = $("pages");
+// --- 一覧の並べ替え・削除（固定ページには出さない）。画面で変わるのは一覧の行だけで、元データは取り込みまで変わらない ---
+var ROWS = {}, dragNn = null;
+function live(nn, dir) {  // nn から dir 方向の、削除予定でない隣のページ（なければ null）
+  var i = SL.order.indexOf(nn) + dir;
+  while (i >= 0 && i < SL.order.length && SL.del[SL.order[i]]) i += dir;
+  return i >= 0 && i < SL.order.length ? SL.order[i] : null;
+}
+function canMove(nn, dir) { var o = live(nn, dir); return !!o && FIXED.indexOf(o) < 0; }
+function canDelete(nn) { return SL.order.length - Object.keys(SL.del).length - 1 >= 2; }
+function moveSlide(nn, dir) {
+  var o = live(nn, dir);
+  if (!o || FIXED.indexOf(o) >= 0) return;
+  var a = SL.order.slice(), i = a.indexOf(nn), j = a.indexOf(o);
+  a[i] = o; a[j] = nn; SL.order = a; refresh();
+}
+function dropSlide(from, to) {  // from を to の位置へ（固定ページと削除予定のページは対象外）
+  if (!from || from === to || FIXED.indexOf(from) >= 0 || FIXED.indexOf(to) >= 0 || SL.del[from]) return;
+  var a = SL.order.slice(), ti = a.indexOf(to);
+  a.splice(a.indexOf(from), 1); a.splice(ti, 0, from); SL.order = a; refresh();
+}
+function slideCtl(nn, rowEl) {
+  ROWS[nn] = rowEl;
+  if (FIXED.indexOf(nn) >= 0) return;
+  var handle = h("span", {class: "rv-sl-handle", draggable: "true", title: "ドラッグして並べ替え", text: "⠿"});
+  var mk = function (cls, text, title) { return h("button", {class: "rv-sl-btn " + cls, type: "button", text: text, title: title || text}); };
+  var up = mk("rv-sl-up", "↑", "1 つ前へ"), down = mk("rv-sl-down", "↓", "1 つ後ろへ"), del = mk("rv-sl-del", "削除"), undo = mk("rv-sl-undo", "取り消し");
+  var nw = h("span", {class: "rv-sl-new"}), mark = h("span", {class: "rv-sl-mark", text: "削除予定"});
+  var ask = h("div", {class: "rv-sl-ask"}, [h("span", {text: "削除しますか？"}), mk("rv-sl-yes", "削除する"), mk("rv-sl-no", "やめる")]);
+  ask.hidden = true;
+  rowEl.insertBefore(handle, rowEl.firstChild);
+  [nw, mark, up, down, del, undo, ask].forEach(function (x) { rowEl.appendChild(x); });
+  up.addEventListener("click", function () { moveSlide(nn, -1); });
+  down.addEventListener("click", function () { moveSlide(nn, 1); });
+  del.addEventListener("click", function () { ask.hidden = false; del.hidden = true; });
+  ask.querySelector(".rv-sl-no").addEventListener("click", function () { ask.hidden = true; del.hidden = false; });
+  ask.querySelector(".rv-sl-yes").addEventListener("click", function () {
+    ask.hidden = true;
+    if (canDelete(nn)) SL.del[nn] = true;  // 確認を複数開いたままでも、残りが 2 枚未満になる削除は通さない
+    refresh();
+  });
+  undo.addEventListener("click", function () { delete SL.del[nn]; refresh(); });
+  handle.addEventListener("dragstart", function (e) { dragNn = nn; try { e.dataTransfer.setData("text/plain", nn); e.dataTransfer.effectAllowed = "move"; } catch (x) {} });
+  rowEl.addEventListener("dragover", function (e) { if (dragNn && FIXED.indexOf(nn) < 0 && !SL.del[nn]) { e.preventDefault(); rowEl.classList.add("rv-sl-over"); } });
+  rowEl.addEventListener("dragleave", function () { rowEl.classList.remove("rv-sl-over"); });
+  rowEl.addEventListener("drop", function (e) { e.preventDefault(); rowEl.classList.remove("rv-sl-over"); var f = dragNn; dragNn = null; dropSlide(f, nn); });
+  rowEl.addEventListener("dragend", function () { dragNn = null; rowEl.classList.remove("rv-sl-over"); });
+  syncs.push(function () {
+    var gone = !!SL.del[nn], live1 = SL.order.filter(function (n) { return !SL.del[n]; }), k = live1.indexOf(nn) + 1;
+    var np = ("0" + k).slice(-2);
+    rowEl.classList.toggle("rv-sl-gone", gone);
+    up.hidden = down.hidden = gone; up.disabled = !canMove(nn, -1); down.disabled = !canMove(nn, 1);
+    if (!gone && !canDelete(nn)) ask.hidden = true;
+    del.hidden = gone || !ask.hidden; del.disabled = !canDelete(nn);
+    undo.hidden = !gone; mark.hidden = !gone;
+    handle.hidden = gone;
+    nw.hidden = gone || np === nn; nw.textContent = np === nn ? "" : "新 " + np;
+    if (gone) ask.hidden = true;
+  });
+}
+syncs.push(function () {  // 一覧の並びを SL.order に合わせる（資料全体の行は末尾のまま）
+  SL.order.forEach(function (n) { if (ROWS[n]) nav.appendChild(ROWS[n]); });
+  var d = $("rv-nav-deck"); if (d) nav.appendChild(d);
+});
 syncs.push(function () {
   var ok = order.filter(function (n) { return S[n].status === "approved"; }).length, t = $("ptxt");
   $("bar").style.width = (ok / order.length * 100) + "%";
@@ -501,7 +601,9 @@ order.forEach(function (nn) {
   var p = P[nn], title = p.title || "";
   var dot = h("i", {class: "rvdot"}), em = h("em"), nb = h("strong", {class: "rv-attn-badge"});
   var navA = h("a", {href: "#pg-" + nn}, [dot, h("b", {text: nn}), h("span", {text: title}), em, nb]);
-  nav.appendChild(navA);
+  var rowEl = h("div", {class: "rv-sl-row", "data-nn": nn}, [navA]);
+  nav.appendChild(rowEl);
+  slideCtl(nn, rowEl);
   var bd = h("span", {class: "rvbd"}), ab = h("strong", {class: "rv-attn-badge"}), big = h("div", {class: "rvbig"});
   var thumbs = null;
   if (p.keys.length > 1) {
@@ -619,7 +721,10 @@ function prules(nn, ta) {
   return el;
 }
 var tabs = {pick: $("rv-pick"), rules: $("rv-rules"), vert: $("rv-vert"), reading: $("rv-reading")};
+var curTab = "pick";
 function goTab(name) {
+  curTab = name;
+  syncSlideNote();
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
   $("rv-color-panel").hidden = name !== "pick";
@@ -792,6 +897,7 @@ function payload() {
   var pages = {};
   order.forEach(function (nn) {
     var s = S[nn];
+    if (SL.del[nn]) return;  // 削除するページは、コメントも編集も渡さない
     if (s.pick || s.status || s.comment.trim() || INIT[nn]) {
       pages[nn] = {pick: s.pick, status: s.status || "saved", comment: s.comment.trim()};
       if (s.status === "approved" && s.fr) pages[nn].fr = s.fr;  // 承認したときに見ていた断片の指紋（承認のページだけ）
@@ -804,6 +910,10 @@ function payload() {
     }
   });
   var out = {"pptx-maker-review": 1, base: STAMP, check: fnv(JSON.stringify(pages)), pages: pages};
+  if (slidesChanged()) {  // 並べ替え・削除があるときだけ。検査値は pages と slides の両方が対象（choices.checksum と同じ）
+    out.slides = slidesOps();
+    out.check = fnv(JSON.stringify({pages: pages, slides: out.slides}));
+  }
   if (!sameColor(COLOR, CD.current)) out.color = {name: COLOR.name, accent: COLOR.accent, emphasis: COLOR.emphasis};  // 設計図の色と違うときだけ
   if (OUT.value.trim() !== OUT.base) out.outdir = OUT.value.trim();  // 今の保存先と違うときだけ
   return JSON.stringify(out);
@@ -828,6 +938,9 @@ function setOut(v) {
 }
 outIn.value = OUT.value; showOut();
 outIn.addEventListener("input", function () { setOut(outIn.value); });
+window.__rvSetSlides = function (o, d) {  // テスト用: 並びと削除を直接設定する
+  SL.order = o.slice(); SL.del = {}; d.forEach(function (n) { SL.del[n] = true; }); refresh();
+};
 window.__setOutdir = function (v) { setOut(String(v)); };  // Claude が、フォルダ選択ダイアログで選ばれたパスを入れる
 $("rv-out-pick").addEventListener("click", function () {
   if (!window.__claudeDriven) { outErr.textContent = "「フォルダを選ぶ」は、Claude が開いたページでだけ使えます。パスを入力してください"; return; }
@@ -1028,6 +1141,7 @@ def build(work: Path, measure: bool = True, notes: list[str] | None = None) -> P
         ),
         "STAMP": choices.stamp(work),
         "OUTDIR": _script_safe(json.dumps(_current_outdir(work), ensure_ascii=False)),
+        "FIXED": _script_safe(json.dumps(reslide.fixed_pages(work))),
     }
     # 1 回で置き換える（断片や CSS の中の __BASE__ などを、もう一度置き換えない）
     html = paths.CSP_REVIEW + _PLACEHOLDER.sub(lambda m: subs[m.group(1)], _PAGE)

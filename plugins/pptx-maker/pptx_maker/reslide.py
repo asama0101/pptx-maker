@@ -46,6 +46,17 @@ def _current(work: Path) -> tuple[list[str], dict[str, str]]:
     return ids, layouts
 
 
+def fixed_pages(work: Path) -> list[str]:
+    """動かせない・削除できないページの番号（原稿の先頭＝表紙と、`layout: closing`＝裏表紙）。原稿がなければ空。"""
+    script = Path(work) / "script.md"
+    if not script.is_file():
+        return []
+    slides = script_lint.parse(paths.read_text(script))
+    return [
+        s["id"][1:] for i, s in enumerate(slides) if i == 0 or str(s["fields"].get("layout") or "").strip() == "closing"
+    ]
+
+
 def plan(work: Path, ops: object) -> Plan:
     """`ops` を検査して、前の番号 → 新しい番号の対応を作る。何も書かない。誤りは全件まとめて ValueError。"""
     ids, layouts = _current(work)

@@ -80,12 +80,21 @@ def checksum(pages: dict) -> str:
     return f"{h:08x}"
 
 
+def _slides_print(base: Path) -> list[str]:
+    """原稿の見出し行（`## SNN 題`）。並べ替え・削除（番号の付け替え）で変わる。断片の中身は入れない
+    （断片だけ直しても `base` は変わらない設計）。"""
+    script = Path(base) / "script.md"
+    if not script.is_file():
+        return []
+    return [x for x in script.read_text(encoding="utf-8", errors="replace").splitlines() if x.startswith("## S")]
+
+
 def stamp(base: Path) -> str:
     """今の `choices/` の指紋。選択ページに埋め込み、「Claude に渡す」の JSON に `base` として入る。
     取り込みで今の指紋と合わなければ、作り直す前の古いページから渡されたものとして断る。"""
     state = json.dumps(
-        [str(Path(base).resolve()), read_state(base)], sort_keys=True, ensure_ascii=False
-    )  # 成果物ごとに違う
+        [str(Path(base).resolve()), read_state(base), _slides_print(base)], sort_keys=True, ensure_ascii=False
+    )  # 成果物ごとに違う。スライドの並び（番号の付け替え）でも変わる
     return hashlib.sha1(state.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 

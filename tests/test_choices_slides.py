@@ -159,3 +159,14 @@ def test_choices_import_出力の_comments_と_edited_は新しい番号にな�
     out = json.loads(capsys.readouterr().out)
     assert [c["slide"] for c in out["comments"]] == ["02"]  # 前の 04 → 新しい 02。削除した 03 の分は出さない
     assert [e["slide"] for e in out["edited"]] == ["02"]
+
+
+def test_並べ替えだけの取り込みのあと_同じ_JSON_は断られる(work, tmp_path, capsys):
+    move = {"order": ["01", "03", "02", "04", "05"], "delete": []}
+    args = _paste(work, tmp_path, {}, slides=move)
+    stamp_before = choices.stamp(work)
+    assert cli.main(args) == 0
+    capsys.readouterr()
+    assert choices.stamp(work) != stamp_before  # 番号の付け替えで指紋が変わる
+    assert cli.main(args) == 2  # 2 回目の並べ替えがかからない
+    assert "古いページ" in capsys.readouterr().err
