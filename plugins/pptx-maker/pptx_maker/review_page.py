@@ -62,6 +62,16 @@ button { font:inherit; color:inherit; cursor:pointer; }
 .rvA nav { position:sticky; top:calc(var(--rvh, 64px) + 8px); display:grid; gap:2px; }
 .rvA nav a { display:grid; grid-template-columns:14px 28px 1fr; gap:6px; align-items:center; padding:7px 10px; border-radius:6px; color:inherit; text-decoration:none; }
 .rvA nav a:hover { background:var(--rv-soft); }
+.rv-sl-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+.rv-sl-row > a { flex:1 1 0; min-width:0; }
+.rv-sl-row .rv-sl-btn { font:inherit; font-size:12px; padding:1px 6px; border:1px solid var(--rv-line); border-radius:4px; background:var(--rv-bg); color:inherit; cursor:pointer; }
+.rv-sl-row .rv-sl-btn:disabled { opacity:.35; cursor:default; }
+.rv-sl-handle { cursor:grab; color:var(--rv-mut); user-select:none; padding:0 2px; }
+.rv-sl-new, .rv-sl-mark { font-size:11px; color:var(--rv-mut); }
+.rv-sl-row.rv-sl-gone > a { opacity:.45; }
+.rv-sl-row.rv-sl-gone .rv-sl-mark { color:var(--rv-ng, #c0392b); font-weight:600; }
+.rv-sl-row.rv-sl-over { outline:2px dashed var(--rv-sel); }
+.rv-sl-ask { flex-basis:100%; font-size:12px; display:flex; gap:6px; align-items:center; padding-left:18px; }
 .rvA nav b { font-size:13px; } .rvA nav span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
 .rvA nav em { grid-column:3; font-style:normal; font-size:12px; color:var(--rv-mut); }
 .rvA main { display:grid; gap:22px; min-width:0; }
@@ -506,6 +516,64 @@ function bulkApprove() {  // 案を選んであり、コメントが空で、編
 }
 function confirmed(nn) { return !!BODY[nn] && S[nn].status === "approved"; }  // 人の確認は承認で済む（本文のページだけ）
 var nav = $("nav"), main = $("pages");
+// --- 一覧の並べ替え・削除（固定ページには出さない）。画面で変わるのは一覧の行だけで、元データは取り込みまで変わらない ---
+var ROWS = {}, dragNn = null;
+function live(nn, dir) {  // nn から dir 方向の、削除予定でない隣のページ（なければ null）
+  var i = SL.order.indexOf(nn) + dir;
+  while (i >= 0 && i < SL.order.length && SL.del[SL.order[i]]) i += dir;
+  return i >= 0 && i < SL.order.length ? SL.order[i] : null;
+}
+function canMove(nn, dir) { var o = live(nn, dir); return !!o && FIXED.indexOf(o) < 0; }
+function canDelete(nn) { return SL.order.length - Object.keys(SL.del).length - 1 >= 2; }
+function moveSlide(nn, dir) {
+  var o = live(nn, dir);
+  if (!o || FIXED.indexOf(o) >= 0) return;
+  var a = SL.order.slice(), i = a.indexOf(nn), j = a.indexOf(o);
+  a[i] = o; a[j] = nn; SL.order = a; refresh();
+}
+function dropSlide(from, to) {  // from を to の位置へ（固定ページと削除予定のページは対象外）
+  if (!from || from === to || FIXED.indexOf(from) >= 0 || FIXED.indexOf(to) >= 0 || SL.del[from]) return;
+  var a = SL.order.slice(), ti = a.indexOf(to);
+  a.splice(a.indexOf(from), 1); a.splice(ti, 0, from); SL.order = a; refresh();
+}
+function slideCtl(nn, rowEl) {
+  ROWS[nn] = rowEl;
+  if (FIXED.indexOf(nn) >= 0) return;
+  var handle = h("span", {class: "rv-sl-handle", draggable: "true", title: "ドラッグして並べ替え", text: "⠿"});
+  var mk = function (cls, text, title) { return h("button", {class: "rv-sl-btn " + cls, type: "button", text: text, title: title || text}); };
+  var up = mk("rv-sl-up", "↑", "1 つ前へ"), down = mk("rv-sl-down", "↓", "1 つ後ろへ"), del = mk("rv-sl-del", "削除"), undo = mk("rv-sl-undo", "取り消し");
+  var nw = h("span", {class: "rv-sl-new"}), mark = h("span", {class: "rv-sl-mark", text: "削除予定"});
+  var ask = h("div", {class: "rv-sl-ask"}, [h("span", {text: "削除しますか？"}), mk("rv-sl-yes", "削除する"), mk("rv-sl-no", "やめる")]);
+  ask.hidden = true;
+  rowEl.insertBefore(handle, rowEl.firstChild);
+  [nw, mark, up, down, del, undo, ask].forEach(function (x) { rowEl.appendChild(x); });
+  up.addEventListener("click", function () { moveSlide(nn, -1); });
+  down.addEventListener("click", function () { moveSlide(nn, 1); });
+  del.addEventListener("click", function () { ask.hidden = false; del.hidden = true; });
+  ask.querySelector(".rv-sl-no").addEventListener("click", function () { ask.hidden = true; del.hidden = false; });
+  ask.querySelector(".rv-sl-yes").addEventListener("click", function () { ask.hidden = true; SL.del[nn] = true; refresh(); });
+  undo.addEventListener("click", function () { delete SL.del[nn]; refresh(); });
+  handle.addEventListener("dragstart", function (e) { dragNn = nn; try { e.dataTransfer.setData("text/plain", nn); e.dataTransfer.effectAllowed = "move"; } catch (x) {} });
+  rowEl.addEventListener("dragover", function (e) { if (dragNn && FIXED.indexOf(nn) < 0 && !SL.del[nn]) { e.preventDefault(); rowEl.classList.add("rv-sl-over"); } });
+  rowEl.addEventListener("dragleave", function () { rowEl.classList.remove("rv-sl-over"); });
+  rowEl.addEventListener("drop", function (e) { e.preventDefault(); rowEl.classList.remove("rv-sl-over"); var f = dragNn; dragNn = null; dropSlide(f, nn); });
+  rowEl.addEventListener("dragend", function () { dragNn = null; rowEl.classList.remove("rv-sl-over"); });
+  syncs.push(function () {
+    var gone = !!SL.del[nn], live1 = SL.order.filter(function (n) { return !SL.del[n]; }), k = live1.indexOf(nn) + 1;
+    var np = ("0" + k).slice(-2);
+    rowEl.classList.toggle("rv-sl-gone", gone);
+    up.hidden = down.hidden = gone; up.disabled = !canMove(nn, -1); down.disabled = !canMove(nn, 1);
+    del.hidden = gone || !ask.hidden; del.disabled = !canDelete(nn);
+    undo.hidden = !gone; mark.hidden = !gone;
+    handle.hidden = gone;
+    nw.hidden = gone || np === nn; nw.textContent = np === nn ? "" : "新 " + np;
+    if (gone) ask.hidden = true;
+  });
+}
+syncs.push(function () {  // 一覧の並びを SL.order に合わせる（資料全体の行は末尾のまま）
+  SL.order.forEach(function (n) { if (ROWS[n]) nav.appendChild(ROWS[n]); });
+  var d = $("rv-nav-deck"); if (d) nav.appendChild(d);
+});
 syncs.push(function () {
   var ok = order.filter(function (n) { return S[n].status === "approved"; }).length, t = $("ptxt");
   $("bar").style.width = (ok / order.length * 100) + "%";
@@ -517,7 +585,9 @@ order.forEach(function (nn) {
   var p = P[nn], title = p.title || "";
   var dot = h("i", {class: "rvdot"}), em = h("em"), nb = h("strong", {class: "rv-attn-badge"});
   var navA = h("a", {href: "#pg-" + nn}, [dot, h("b", {text: nn}), h("span", {text: title}), em, nb]);
-  nav.appendChild(navA);
+  var rowEl = h("div", {class: "rv-sl-row", "data-nn": nn}, [navA]);
+  nav.appendChild(rowEl);
+  slideCtl(nn, rowEl);
   var bd = h("span", {class: "rvbd"}), ab = h("strong", {class: "rv-attn-badge"}), big = h("div", {class: "rvbig"});
   var thumbs = null;
   if (p.keys.length > 1) {

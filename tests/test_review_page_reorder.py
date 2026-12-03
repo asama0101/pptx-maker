@@ -92,3 +92,116 @@ def test_slides_の形は_reslide_plan_を通る(page):
     set_slides(page, ["01", "04", "02", "05"], ["03"])
     data = share(page)
     assert reslide.plan(page.work, data["slides"]).mapping == {"01": "01", "04": "02", "02": "03", "05": "04"}
+
+
+# ---- 一覧の操作（↑↓・ドラッグ・削除の 2 段階） ----
+
+
+def rows(pg) -> list[str]:
+    return pg.evaluate("[...document.querySelectorAll('#nav .rv-sl-row')].map(e => e.dataset.nn)")
+
+
+def row(nn: str) -> str:
+    return f"#nav .rv-sl-row[data-nn='{nn}']"
+
+
+def test_固定ページには操作が出ない(page):
+    for nn in ("01", "05"):
+        assert page.locator(f"{row(nn)} button, {row(nn)} .rv-sl-handle").count() == 0
+    for nn in ("02", "03", "04"):
+        assert page.locator(f"{row(nn)} .rv-sl-handle").count() == 1
+        assert page.locator(f"{row(nn)} .rv-sl-del").count() == 1
+
+
+def test_up_down_で行が動き_slides_が変わる(page):
+    page.click(f"{row('02')} .rv-sl-down")
+    assert rows(page) == ["01", "03", "02", "04", "05"]
+    assert share(page)["slides"] == {"order": ["01", "03", "02", "04", "05"], "delete": []}
+    assert "新 03" in page.text_content(f"{row('02')} .rv-sl-new")
+    assert (
+        page.locator(f"{row('04')} .rv-sl-new").count() == 0 or not page.locator(f"{row('04')} .rv-sl-new").is_visible()
+    )
+    page.click(f"{row('02')} .rv-sl-up")  # 元に戻すと slides は付かない
+    assert rows(page) == ["01", "02", "03", "04", "05"]
+    assert "slides" not in share(page)
+
+
+def test_端の行は_up_down_が押せない(page):
+    assert page.is_disabled(f"{row('02')} .rv-sl-up")
+    assert page.is_disabled(f"{row('04')} .rv-sl-down")
+    assert not page.is_disabled(f"{row('02')} .rv-sl-down")
+
+
+def test_削除は_2_段階で_取り消せる(page):
+    page.click(f"{row('03')} .rv-sl-del")
+    assert "slides" not in share(page)  # 確認の途中では何も変わらない
+    page.click(f"{row('03')} .rv-sl-no")
+    assert (
+        page.locator(f"{row('03')} .rv-sl-yes").count() == 0 or not page.locator(f"{row('03')} .rv-sl-yes").is_visible()
+    )
+    page.click(f"{row('03')} .rv-sl-del")
+    page.click(f"{row('03')} .rv-sl-yes")
+    assert share(page)["slides"] == {"order": ["01", "02", "04", "05"], "delete": ["03"]}
+    assert "削除予定" in page.text_content(row("03"))
+    page.click(f"{row('03')} .rv-sl-undo")
+    assert "slides" not in share(page)
+
+
+def test_残りが_2_枚未満になる削除はできない(tmp_path):
+    pg = open_page(tmp_path, SCRIPT.replace("layout: closing", "layout: content"))  # 裏表紙がない資料
+    try:
+        for nn in ("02", "03", "04"):
+            pg.click(f"{row(nn)} .rv-sl-del")
+            pg.click(f"{row(nn)} .rv-sl-yes")
+        assert share(pg)["slides"]["order"] == ["01", "05"]
+        assert pg.is_disabled(f"{row('05')} .rv-sl-del")  # これを消すと表紙だけになる
+        assert pg.errors == []
+    finally:
+        pg._stop()
+
+
+def test_ドラッグで行を動かせて_固定ページの外へは落とせない(page):
+    def drag(src, dst):
+        page.evaluate(
+            """([s, d]) => {
+              const dt = new DataTransfer();
+              const el = n => document.querySelector("#nav .rv-sl-row[data-nn='" + n + "']");
+              const ev = type => new DragEvent(type, {dataTransfer: dt, bubbles: true, cancelable: true});
+              el(s).querySelector('.rv-sl-handle').dispatchEvent(ev('dragstart'));
+              el(d).dispatchEvent(ev('dragover'));
+              el(d).dispatchEvent(ev('drop'));
+            }""",
+            [src, dst],
+        )
+
+    drag("02", "04")
+    assert rows(page) == ["01", "03", "04", "02", "05"]
+    drag("04", "05")  # 裏表紙の位置には落とせない
+    drag("03", "01")  # 表紙の位置にも落とせない
+    assert rows(page) == ["01", "03", "04", "02", "05"]
+
+
+def test_本文が_1_枚なら_up_down_はどちらも_disabled(page):
+    set_slides(page, ["01", "02", "03", "04", "05"], ["03", "04"])  # 本文は 02 だけ残す状態
+    assert page.is_disabled(f"{row('02')} .rv-sl-up")
+    assert page.is_disabled(f"{row('02')} .rv-sl-down")
+
+
+def test_並びの下書きは_localStorage_に残り_壊れたものは捨てる(page):
+    page.click(f"{row('02')} .rv-sl-down")
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.rvh').length === 15")
+    assert rows(page) == ["01", "03", "02", "04", "05"]
+    for bad in (
+        {"order": ["01", "02", "03"], "del": {}},  # 番号の集合が違う
+        {"order": ["02", "01", "03", "04", "05"], "del": {}},  # 表紙が動いている
+        {"order": ["01", "02", "03", "04", "05"], "del": {"05": True}},  # 固定ページを削除している
+    ):
+        page.evaluate(
+            "([k, v]) => localStorage.setItem(k, JSON.stringify(v))",
+            ["pptx-maker-slides:" + choices.stamp(page.work), bad],
+        )
+        page.reload()
+        page.wait_for_function("document.querySelectorAll('.rvh').length === 15")
+        assert rows(page) == ["01", "02", "03", "04", "05"]
+    assert page.errors == []
