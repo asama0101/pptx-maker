@@ -375,3 +375,11 @@ def test_文書の採点表と質問は登録簿の_rubric_question_と一致す
         if r["kind"] in ("AI", "人"):
             assert f"### {r['id']} {r['name']}（{r['level']}）" in text
     assert missing == []
+
+
+def test_R35_の採点表は紐づく成功条件を確かめる():
+    rubric = next(r for r in consulting.RULES if r["id"] == "R35")["rubric"]
+    lines = rubric.splitlines()
+    assert [ln.split(":")[0] for ln in lines] == ["ok", "warn", "ng", "証拠"]
+    assert all("成功条件" in ln for ln in lines[:3])
+    assert "満たさない成功条件の番号" in lines[3]

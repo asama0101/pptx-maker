@@ -33,11 +33,11 @@ LibreOffice は使わない。Playwright MCP は、案の選択ページを開�
 6. `build` が測定 → 検査 → PPTX の書き出し → 再検査。
 7. 作成後の修正と、PowerPoint で直した PPTX の取り込みは、edit スキル（`/pptx-maker:edit`）が行う。元データを直し、現行フローで PPTX を作り直して上書きする。位置・色・絵の中身は取り込めない。
 
-絵（型に当てはまらない図）は create スキルの 3 章と `references/picture-craft.md`。`<div class="pp-picture" data-alt="…">` の中のインライン SVG で描き、`build` が Chromium で絵の範囲だけを透過・3 倍の PNG にして貼る。部品は `assets/pictures/parts.svg`、見本 4 種は `assets/components/pictures/`、作法は `references/picture-craft.md`。
+絵（型に当てはまらない図）は create スキルの 3 章と `references/picture-craft.md`。`<div class="pp-picture" data-alt="…">` の中のインライン SVG で描き、`build` が Chromium で絵の範囲だけを透過・3 倍の PNG にして貼る。部品は `assets/pictures/parts.svg`、見本 9 種は `assets/components/pictures/`、作法は `references/picture-craft.md`。
 
 ## 部品
 
-`plugins/pptx-maker/assets/components/` に 17 本: `layouts/`（`cover`・`closing`・`text`）、`charts/`（`bar`・`hbar`・`line`・`pie`・`stacked`・`waterfall`）、`tables/`（`options`・`actions`・`gantt`）、`diagrams/`（`timeline`）、`pictures/`（4 種）。デザイン違い（`-d2`・`-d3`）はない。ほかのページは自由設計で、指針は `references/html-rules.md` の「自由設計（R）の指針」。アイコンは `assets/icons/` の 30 個（`references/icons.md`）で、ほかは SVG でその場で描く。型を足したら `components.md` も更新し、`tests/test_components.py` を通す。
+`plugins/pptx-maker/assets/components/` に 22 本: `layouts/`（`cover`・`closing`・`text`）、`charts/`（`bar`・`hbar`・`line`・`pie`・`stacked`・`waterfall`）、`tables/`（`options`・`actions`・`gantt`）、`diagrams/`（`timeline`）、`pictures/`（9 種）。デザイン違い（`-d2`・`-d3`）はない。ほかのページは自由設計で、指針は `references/html-rules.md` の「自由設計（R）の指針」。アイコンは `assets/icons/` の 30 個（`references/icons.md`）で、ほかは SVG でその場で描く。型を足したら `components.md` も更新し、`tests/test_components.py` を通す。
 
 ## ファイルの置き場所
 
