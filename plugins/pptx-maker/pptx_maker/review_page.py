@@ -372,7 +372,7 @@ function startText(sh, nn, k, i, el) {
   el.setAttribute("contenteditable", "plaintext-only");
   el.focus();
   el.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); el.blur(); }  // Enter は改行にせず、確定として扱う
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); el.blur(); }  // Enter は改行にせず、確定として扱う（IME の変換の確定は除く）
   });
   el.addEventListener("blur", function () {
     var now = ownTexts(el).map(function (n) { return n.nodeValue.trim(); });

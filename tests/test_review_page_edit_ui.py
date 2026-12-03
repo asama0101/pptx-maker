@@ -215,3 +215,16 @@ def test_編集で承認が外れる(page):
     _edit_on(page)
     _retype(page, TITLE, "新しい題")
     assert page.text_content("#nav a[href='#pg-01'] em") != "承認済み"
+
+
+def test_変換中のEnterでは確定しない(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.locator(TITLE).evaluate(
+        "e => e.dispatchEvent(new KeyboardEvent('keydown',"
+        " {key: 'Enter', isComposing: true, bubbles: true, cancelable: true}))"
+    )
+    assert (
+        page.locator(TITLE).get_attribute("contenteditable") == "plaintext-only"
+    )  # 変換の確定の Enter は、編集を終えない
+    assert page.errors == []
