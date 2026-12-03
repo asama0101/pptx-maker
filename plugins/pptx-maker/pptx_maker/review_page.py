@@ -286,7 +286,7 @@ function slidesValid(x) {  // 番号の集合が今と同じで、固定ペー�
   if (!x || !Array.isArray(x.order) || !x.del || typeof x.del !== "object") return false;
   if (x.order.length !== SL0.length || SL0.some(function (n) { return x.order.indexOf(n) < 0; })) return false;
   if (FIXED.some(function (n) { return x.order.indexOf(n) !== SL0.indexOf(n); })) return false;
-  return Object.keys(x.del).every(function (n) { return SL0.indexOf(n) >= 0 && FIXED.indexOf(n) < 0; });
+  return Object.keys(x.del).every(function (n) { return x.del[n] === true && SL0.indexOf(n) >= 0 && FIXED.indexOf(n) < 0; });
 }
 try { var sl0 = JSON.parse(localStorage.getItem(SKEY) || "null"); if (slidesValid(sl0)) SL = {order: sl0.order, del: sl0.del}; } catch (e) {}
 function slidesChanged() { return Object.keys(SL.del).length > 0 || SL.order.join() !== SL0.join(); }
@@ -562,7 +562,11 @@ function slideCtl(nn, rowEl) {
   down.addEventListener("click", function () { moveSlide(nn, 1); });
   del.addEventListener("click", function () { ask.hidden = false; del.hidden = true; });
   ask.querySelector(".rv-sl-no").addEventListener("click", function () { ask.hidden = true; del.hidden = false; });
-  ask.querySelector(".rv-sl-yes").addEventListener("click", function () { ask.hidden = true; SL.del[nn] = true; refresh(); });
+  ask.querySelector(".rv-sl-yes").addEventListener("click", function () {
+    ask.hidden = true;
+    if (canDelete(nn)) SL.del[nn] = true;  // 確認を複数開いたままでも、残りが 2 枚未満になる削除は通さない
+    refresh();
+  });
   undo.addEventListener("click", function () { delete SL.del[nn]; refresh(); });
   handle.addEventListener("dragstart", function (e) { dragNn = nn; try { e.dataTransfer.setData("text/plain", nn); e.dataTransfer.effectAllowed = "move"; } catch (x) {} });
   rowEl.addEventListener("dragover", function (e) { if (dragNn && FIXED.indexOf(nn) < 0 && !SL.del[nn]) { e.preventDefault(); rowEl.classList.add("rv-sl-over"); } });
@@ -574,6 +578,7 @@ function slideCtl(nn, rowEl) {
     var np = ("0" + k).slice(-2);
     rowEl.classList.toggle("rv-sl-gone", gone);
     up.hidden = down.hidden = gone; up.disabled = !canMove(nn, -1); down.disabled = !canMove(nn, 1);
+    if (!gone && !canDelete(nn)) ask.hidden = true;
     del.hidden = gone || !ask.hidden; del.disabled = !canDelete(nn);
     undo.hidden = !gone; mark.hidden = !gone;
     handle.hidden = gone;

@@ -240,3 +240,25 @@ def test_タブに取り込むまで反映されない旨が出る(page):
         assert page.is_visible("#rv-sl-tabnote")
         page.click("#rv-tab-pick")
         assert not page.is_visible("#rv-sl-tabnote")  # 案の選択では、帯の注意だけ
+
+
+def test_確認を開いたまま全部消そうとしても残りは_2_枚以上(tmp_path):
+    pg = open_page(tmp_path, SCRIPT.replace("layout: closing", "layout: content"))  # 裏表紙がない資料
+    try:
+        for nn in ("02", "03", "04", "05"):
+            pg.click(f"{row(nn)} .rv-sl-del")  # 確認を先に全部開く
+        for nn in ("02", "03", "04", "05"):
+            if pg.locator(f"{row(nn)} .rv-sl-yes").is_visible():
+                pg.click(f"{row(nn)} .rv-sl-yes")
+        assert len(share(pg)["slides"]["order"]) >= 2
+    finally:
+        pg._stop()
+
+
+def test_下書きの_del_が_true_でなければ捨てる(page):
+    key = "pptx-maker-slides:" + choices.stamp(page.work)
+    bad = {"order": ["01", "02", "03", "04", "05"], "del": {"03": False}}
+    page.evaluate("([k, v]) => localStorage.setItem(k, JSON.stringify(v))", [key, bad])
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.rvh').length === 15")
+    assert "slides" not in share(page)

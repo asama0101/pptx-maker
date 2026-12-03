@@ -80,12 +80,33 @@ def checksum(pages: dict) -> str:
     return f"{h:08x}"
 
 
+def _slides_print(base: Path) -> list:
+    """断片（slides/）の名前と内容の指紋と、原稿の見出し行。並べ替え・削除（番号の付け替え）で必ず変わる。"""
+    base = Path(base)
+    d = base / "slides"
+    frags = (
+        [
+            [f.name, hashlib.sha1(f.read_bytes(), usedforsecurity=False).hexdigest()[:8]]
+            for f in sorted(d.glob("*.html"))
+        ]
+        if d.is_dir()
+        else []
+    )
+    script = base / "script.md"
+    heads = (
+        [x for x in script.read_text(encoding="utf-8", errors="replace").splitlines() if x.startswith("## S")]
+        if script.is_file()
+        else []
+    )
+    return [frags, heads]
+
+
 def stamp(base: Path) -> str:
     """今の `choices/` の指紋。選択ページに埋め込み、「Claude に渡す」の JSON に `base` として入る。
     取り込みで今の指紋と合わなければ、作り直す前の古いページから渡されたものとして断る。"""
     state = json.dumps(
-        [str(Path(base).resolve()), read_state(base)], sort_keys=True, ensure_ascii=False
-    )  # 成果物ごとに違う
+        [str(Path(base).resolve()), read_state(base), _slides_print(base)], sort_keys=True, ensure_ascii=False
+    )  # 成果物ごとに違う。スライドの並び（番号の付け替え）でも変わる
     return hashlib.sha1(state.encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 
