@@ -18,4 +18,8 @@
 | adr/0004-charts-are-native-not-pictures.md | グラフはネイティブのグラフで書き、絵（SVG）で描かない |
 
 ## 実装計画（どの順で作るか）
-進行中の計画はない（完了した計画は `plans/archive/`）。
+| 文書 | 内容 |
+|---|---|
+| plans/diagram-first-a-success-criteria.md | 図解と成功条件の段階 A（設計図の書式、R36・R37、`lint-script` の検査） |
+
+完了した計画は `plans/archive/`。
