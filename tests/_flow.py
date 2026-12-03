@@ -56,4 +56,6 @@ def copied(work: Path, pages: dict, **over) -> str:
         for nn, d in pages.items()
     }
     data = {"pptx-maker-review": 1, "base": choices.stamp(work), "check": choices.checksum(pages), "pages": pages}
+    if "slides" in over:  # 並べ替え・削除があるときの検査値は、pages と slides の両方が対象
+        data["check"] = choices.checksum({"pages": pages, "slides": over["slides"]})
     return json.dumps({**data, **over}, ensure_ascii=False)

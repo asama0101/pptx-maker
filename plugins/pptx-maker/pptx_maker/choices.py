@@ -107,7 +107,8 @@ def _parse(
     pages = data.get("pages") if isinstance(data, dict) and data.get("pptx-maker-review") == 1 else None
     if not isinstance(pages, dict):
         raise ValueError("選択ページの「Claude に渡す」でコピーした JSON ではありません")
-    if data.get("check") != checksum(pages):
+    # 並べ替え・削除（slides）があるときは、pages と slides の両方が検査の対象
+    if data.get("check") != checksum({"pages": pages, "slides": data["slides"]} if "slides" in data else pages):
         raise ValueError("貼り付けた内容が途中で変わっています。「Claude に渡す」を押し直して、そのまま貼ってください")
     if data.get("base") != stamp(base):
         raise ValueError(
@@ -213,6 +214,18 @@ def color_of(text: str) -> dict | None:
         "accent": color["accent"].upper(),
         "emphasis": color["emphasis"].upper(),
     }
+
+
+def slides_of(text: str) -> dict | None:
+    """コピーされた JSON の `slides`（案の選択ページで並べ替え・削除をしたとき）。なければ None。
+    `{"order": [...], "delete": [...]}` の形だけ確かめる（番号の過不足などは `reslide.plan` が検査する）。"""
+    data = _copied_json(text)
+    value = data.get("slides") if isinstance(data, dict) else None
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError('slides は {"order": […], "delete": […]} のオブジェクトにしてください')
+    return value
 
 
 def outdir_of(text: str) -> str | None:
