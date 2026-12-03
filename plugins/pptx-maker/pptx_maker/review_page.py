@@ -14,7 +14,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import candidates, choices, color_sets, consulting, paths
+from . import candidates, choices, color_sets, consulting, paths, reslide
 
 # 題の文字数の上限（左の一覧と見出しに出す）
 TITLE_CHARS = 24
@@ -32,7 +32,7 @@ _MIME = {
 _IMG_TAG = re.compile(r"<(img|image)\b(?:[^>\x22']|\x22[^\x22]*\x22|'[^']*')*>", re.IGNORECASE)
 _DATA_URI = re.compile(r"data:[\w.+/-]+;base64,[A-Za-z0-9+/=]+")
 _VARIANT = re.compile(r"\bdata-variant\s*=\s*\x22([^\x22]*)\x22")
-_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP|OUTDIR)__")
+_PLACEHOLDER = re.compile(r"__(THEME|DATA|RULES|COLORS|CHART|BASE|STATE|FR|STAMP|OUTDIR|FIXED)__")
 # shadow root には body がないので、スライドの文字の書体と色は :host から継承させる
 _HOST_CSS = (
     ":host{font-family:'BIZ UDPGothic','BIZ UDPゴシック','BIZ UDGothic','Yu Gothic','Meiryo',sans-serif;"
@@ -192,6 +192,7 @@ var INIT = __STATE__;
 var FR = __FR__;  // 各スライド・各案の断片の指紋（choices.fragment_hash）。承認が、見た断片に結びつくように、承認に持たせる
 var STAMP = "__STAMP__";
 var OUTDIR = __OUTDIR__;  // 今の保存先（template.json の out_dir。なければ今までの出力先）
+var FIXED = __FIXED__;  // 動かせない・削除できないページ（表紙と裏表紙）の番号
 (function () {
 var PAGES = JSON.parse(document.getElementById("data").textContent);
 var FRAMES = [], P = {}, S = {}, order = [], syncs = [], pending = [], SHADOWS = [];
@@ -266,6 +267,20 @@ try {
     }
   });
 } catch (e) {}
+// --- 並べ替え・削除（一覧の操作）。今の番号の並び order と、削除の集合 del。取り込むまで元データは変わらない ---
+var SL0 = order.slice(), SKEY = "pptx-maker-slides:" + STAMP;
+var SL = {order: SL0.slice(), del: {}};
+function slidesValid(x) {  // 番号の集合が今と同じで、固定ページが元の位置にあり、削除は実在する固定でない番号だけ
+  if (!x || !Array.isArray(x.order) || !x.del || typeof x.del !== "object") return false;
+  if (x.order.length !== SL0.length || SL0.some(function (n) { return x.order.indexOf(n) < 0; })) return false;
+  if (FIXED.some(function (n) { return x.order.indexOf(n) !== SL0.indexOf(n); })) return false;
+  return Object.keys(x.del).every(function (n) { return SL0.indexOf(n) >= 0 && FIXED.indexOf(n) < 0; });
+}
+try { var sl0 = JSON.parse(localStorage.getItem(SKEY) || "null"); if (slidesValid(sl0)) SL = {order: sl0.order, del: sl0.del}; } catch (e) {}
+function slidesChanged() { return Object.keys(SL.del).length > 0 || SL.order.join() !== SL0.join(); }
+function slidesOps() {  // 渡す形。order は削除を除いた並び、delete は削除する番号（昇順）
+  return {order: SL.order.filter(function (n) { return !SL.del[n]; }), "delete": Object.keys(SL.del).sort()};
+}
 var SHEET = null;  // 同じ CSS を案ごとに複製しないよう、1 枚のシートを全 shadow root で共有する
 var EDITCSS = "[contenteditable]{outline:2px solid #e98b2b;cursor:text}";
 BASE += "\\n" + EDITCSS;
@@ -418,6 +433,7 @@ function info(nn) {
 function refresh() {
   syncs.forEach(function (f) { f(); });
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  try { localStorage.setItem(SKEY, JSON.stringify(SL)); } catch (e) {}
 }
 function shown(nn) { return S[nn].pick || P[nn].keys[0]; }
 function vname(k) { return k; }
@@ -792,6 +808,7 @@ function payload() {
   var pages = {};
   order.forEach(function (nn) {
     var s = S[nn];
+    if (SL.del[nn]) return;  // 削除するページは、コメントも編集も渡さない
     if (s.pick || s.status || s.comment.trim() || INIT[nn]) {
       pages[nn] = {pick: s.pick, status: s.status || "saved", comment: s.comment.trim()};
       if (s.status === "approved" && s.fr) pages[nn].fr = s.fr;  // 承認したときに見ていた断片の指紋（承認のページだけ）
@@ -804,6 +821,10 @@ function payload() {
     }
   });
   var out = {"pptx-maker-review": 1, base: STAMP, check: fnv(JSON.stringify(pages)), pages: pages};
+  if (slidesChanged()) {  // 並べ替え・削除があるときだけ。検査値は pages と slides の両方が対象（choices.checksum と同じ）
+    out.slides = slidesOps();
+    out.check = fnv(JSON.stringify({pages: pages, slides: out.slides}));
+  }
   if (!sameColor(COLOR, CD.current)) out.color = {name: COLOR.name, accent: COLOR.accent, emphasis: COLOR.emphasis};  // 設計図の色と違うときだけ
   if (OUT.value.trim() !== OUT.base) out.outdir = OUT.value.trim();  // 今の保存先と違うときだけ
   return JSON.stringify(out);
@@ -828,6 +849,9 @@ function setOut(v) {
 }
 outIn.value = OUT.value; showOut();
 outIn.addEventListener("input", function () { setOut(outIn.value); });
+window.__rvSetSlides = function (o, d) {  // テスト用: 並びと削除を直接設定する
+  SL.order = o.slice(); SL.del = {}; d.forEach(function (n) { SL.del[n] = true; }); refresh();
+};
 window.__setOutdir = function (v) { setOut(String(v)); };  // Claude が、フォルダ選択ダイアログで選ばれたパスを入れる
 $("rv-out-pick").addEventListener("click", function () {
   if (!window.__claudeDriven) { outErr.textContent = "「フォルダを選ぶ」は、Claude が開いたページでだけ使えます。パスを入力してください"; return; }
@@ -1028,6 +1052,7 @@ def build(work: Path, measure: bool = True, notes: list[str] | None = None) -> P
         ),
         "STAMP": choices.stamp(work),
         "OUTDIR": _script_safe(json.dumps(_current_outdir(work), ensure_ascii=False)),
+        "FIXED": _script_safe(json.dumps(reslide.fixed_pages(work))),
     }
     # 1 回で置き換える（断片や CSS の中の __BASE__ などを、もう一度置き換えない）
     html = paths.CSP_REVIEW + _PLACEHOLDER.sub(lambda m: subs[m.group(1)], _PAGE)

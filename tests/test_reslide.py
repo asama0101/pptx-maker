@@ -314,3 +314,11 @@ def test_script_warnings_本文の_SNN_を出す(work):
     warnings = reslide.script_warnings(md, p)
     assert any("script.md" in w and "S03" in w for w in warnings)
     assert not any("## S0" in w for w in warnings)  # 見出しは書き換えるので警告しない
+
+
+def test_fixed_pages_先頭と裏表紙を返す(work):
+    assert reslide.fixed_pages(work) == ["01", "05"]
+    (work / "script.md").write_text(SCRIPT.replace("layout: closing", "layout: content"), encoding="utf-8")
+    assert reslide.fixed_pages(work) == ["01"]
+    (work / "script.md").unlink()
+    assert reslide.fixed_pages(work) == []
