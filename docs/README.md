@@ -20,8 +20,4 @@
 | adr/0006-finalize-gates-on-selected-variant-ng.md | 選ばれた案の R17・R35・R36・R37 の NG で `finalize` を止める（一括承認からは外す） |
 
 ## 実装計画（どの順で作るか）
-| 文書 | 内容 |
-|---|---|
-| plans/diagram-first-d-reading-tab.md | 図解と成功条件 段階 D（図読みタブ・成功条件の表示・自由設計の確認） |
-
-完了した計画は `plans/archive/`。
+進行中の計画はない（完了した計画は `plans/archive/`）。
