@@ -80,25 +80,13 @@ def checksum(pages: dict) -> str:
     return f"{h:08x}"
 
 
-def _slides_print(base: Path) -> list:
-    """断片（slides/）の名前と内容の指紋と、原稿の見出し行。並べ替え・削除（番号の付け替え）で必ず変わる。"""
-    base = Path(base)
-    d = base / "slides"
-    frags = (
-        [
-            [f.name, hashlib.sha1(f.read_bytes(), usedforsecurity=False).hexdigest()[:8]]
-            for f in sorted(d.glob("*.html"))
-        ]
-        if d.is_dir()
-        else []
-    )
-    script = base / "script.md"
-    heads = (
-        [x for x in script.read_text(encoding="utf-8", errors="replace").splitlines() if x.startswith("## S")]
-        if script.is_file()
-        else []
-    )
-    return [frags, heads]
+def _slides_print(base: Path) -> list[str]:
+    """原稿の見出し行（`## SNN 題`）。並べ替え・削除（番号の付け替え）で変わる。断片の中身は入れない
+    （断片だけ直しても `base` は変わらない設計）。"""
+    script = Path(base) / "script.md"
+    if not script.is_file():
+        return []
+    return [x for x in script.read_text(encoding="utf-8", errors="replace").splitlines() if x.startswith("## S")]
 
 
 def stamp(base: Path) -> str:
