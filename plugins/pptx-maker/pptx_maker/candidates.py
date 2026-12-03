@@ -247,10 +247,27 @@ def main_visual_warnings(cands: dict[str, dict[str, str]], exempt: set[str]) -> 
     ]
 
 
+def picture_share_warnings(cands: dict[str, dict[str, str]], figs: dict[str, str]) -> list[str]:
+    """原稿の図表（figs: {"02": "絵/network — …"}）が絵/ のページで、
+    絵が主役の案が半数（切り上げ）に満たないものを返す。"""
+    out = []
+    for nn, variants in sorted(cands.items()):
+        if not figs.get(nn, "").startswith("絵/"):
+            continue
+        need = -(-len(variants) // 2)
+        n = sum(1 for html in variants.values() if re.search(r"""class\s*=\s*["'][^"']*\bpp-picture(?![\w-])""", html))
+        if n < need:
+            out.append(
+                f"{nn}: 図表が絵/ のページですが、絵が主役の案が {n} / {len(variants)} 案です"
+                f"（半数以上＝{need} 案以上を絵にする）"
+            )
+    return out
+
+
 # R22: 強調色の要素の上限。設計図は「強調の 1 点」だが、1 点が数個の部品（枠・数字・矢印）でできるので、
 # 数が 6 を超えて初めて「強調が散っている」とみなす（実際の案で過検出にならない値）
 EMPHASIS_MAX = 6
-TEXT_MAX = 700  # 1 枚（案の断片）の文字量の上限の目安（R25。pp-text の文字数。18 案のサンプルは最大 314 字）
+TEXT_MAX = 400  # 1 枚（案の断片）の文字量の上限の目安（R25。pp-text の文字数。18 案のサンプルは最大 314 字）
 _EMPH = re.compile(r"""class\s*=\s*["'][^"']*\b(?:f|t)-emph(?![\w-])|var\(--emphasis\)""")
 _BAR_TYPES = {"bar", "barh", "stacked"}  # R28: 0 始まりを求める型（line・pie・waterfall は対象外）
 _CHART = re.compile(r"""data-chart\s*=\s*(?:'([^']*)'|"([^"]*)")""")

@@ -10,6 +10,8 @@
 | `overlap` | 位置をずらす。意図的なら両方に `data-overlap` |
 | `keepout` | テンプレートのヘッダー・フッターの領域（y 676 以降が標準）を避ける |
 | `fontMin`・`pptxFontMin` | 本文 14pt（19px）・注記 10pt（14px）以上にする。表の中の文字は、注記でも 14pt が下限 |
+| `pictureText` | 絵（SVG）の中の文字が、描画後の実寸で 20px 未満。font-size を上げるか、文字を減らす |
+| `pictureAlt` | 絵に `data-alt`（代替テキスト）がない。絵の内容を 1〜2 文で書く |
 | `shapeKind` | `data-shape` は `rect`・`round`・`ellipse`・`triangle` のどれかにする |
 | `colorRange` | 資料全体の色相の系統が基調 1＋強調 2 を超えている。超えた色を基調色の濃淡か強調色に置き換える |
 | `colorNeon` | 蛍光色・彩度が高すぎる色。落ち着いた色にする |

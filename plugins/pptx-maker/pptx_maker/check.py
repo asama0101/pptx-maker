@@ -7,6 +7,7 @@ from .template import TemplateInfo
 
 SLIDE_W, SLIDE_H = 1280, 720
 MIN_PT_DEFAULT, MIN_PT_SMALL = 14, 10  # 本文 / 注記（role=caption|chrome）
+PICTURE_TEXT_MIN_PX = 20  # 絵の中の文字の下限（描画後の実寸）
 OVERLAP_MIN_AREA = 4
 SHAPE_KINDS = {"rect", "round", "ellipse", "triangle"}  # build.py の SHAPES と同じ。これ以外は build が止まる
 
@@ -95,6 +96,19 @@ def check_model(
                         floor = MIN_PT_SMALL if small else MIN_PT_DEFAULT
                         if pt < floor:
                             out.append(_v("fontMin", n, f"{label}: {pt:g}pt は下限 {floor}pt 未満です"))
+            if k == "picture":
+                if not (e.get("alt") or "").strip():
+                    out.append(_v("pictureAlt", n, f"{label}: 絵に data-alt（代替テキスト）がありません"))
+                for t in e.get("texts", []):
+                    if t["size_px"] < PICTURE_TEXT_MIN_PX:
+                        out.append(
+                            _v(
+                                "pictureText",
+                                n,
+                                f"{label}: 絵の中の文字 {t['size_px']:g}px は下限 {PICTURE_TEXT_MIN_PX}px 未満です"
+                                f"（「{t['text']}」）",
+                            )
+                        )
             if k == "table":
                 for row in e["table"]["rows"]:
                     for c in row["cells"]:

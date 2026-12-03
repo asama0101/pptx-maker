@@ -239,3 +239,40 @@ def test_collect_は_R5_を断る(tmp_path):
     _put(tmp_path, "01-R1.html", "01-R2.html", "01-R5.html")
     with pytest.raises(ValueError, match=r"NN-R1\.html〜NN-R4\.html"):
         candidates.collect(tmp_path)
+
+
+# --- 図表が「絵/*」のページ: 絵が主役の案が半数（切り上げ）以上 ---
+
+_PIC = '<div class="pp-picture" data-alt="図">x</div>'
+_TXT = '<div class="pp-text">x</div>'
+
+
+@pytest.mark.parametrize(
+    ("variants", "warned"),
+    [
+        ({"R1": _PIC, "R2": _TXT}, False),  # 2 案の半数 = 1
+        ({"R1": _TXT, "R2": _TXT}, True),
+        ({"R1": _PIC, "R2": _TXT, "R3": _TXT}, True),  # 3 案の半数（切り上げ）= 2
+        ({"R1": _PIC, "R2": _PIC, "R3": _TXT}, False),
+        ({"R1": _TXT, "R2": _TXT, "R3": _TXT, "R4": _PIC}, True),  # 4 案の半数 = 2
+        ({"R1": _PIC, "R2": _PIC, "R3": _TXT, "R4": _TXT}, False),
+    ],
+    ids=["2案で1", "2案で0", "3案で1", "3案で2", "4案で1", "4案で2"],
+)
+def test_絵のページで絵が主役の案が半数に満たないと指摘する(variants, warned):
+    got = candidates.picture_share_warnings({"02": variants}, {"02": "絵/network — 構成"})
+    assert bool(got) is warned
+
+
+def test_絵のページの指摘は件数とページを示す():
+    got = candidates.picture_share_warnings({"02": {"R1": _TXT, "R2": _TXT}}, {"02": "絵/自由 — 経路"})
+    assert got == ["02: 図表が絵/ のページですが、絵が主役の案が 0 / 2 案です（半数以上＝1 案以上を絵にする）"]
+
+
+def test_図表が絵でないページは見ない():
+    assert candidates.picture_share_warnings({"02": {"R1": _TXT, "R2": _TXT}}, {"02": "表 — 比較"}) == []
+
+
+def test_絵に表が混ざる案も絵の案に数える():
+    mixed = _PIC + '<div class="pp-table"></div>'
+    assert candidates.picture_share_warnings({"02": {"R1": mixed, "R2": _TXT}}, {"02": "絵/自由 — x"}) == []

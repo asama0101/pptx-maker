@@ -167,9 +167,10 @@ RULES = [
     _m(
         "R17",
         "本体は視覚的な証拠",
-        "推奨",
+        "必須",
         "candidates",
-        "箇条書きより、図・表・グラフを証拠にする（図・絵・表・グラフが主役でない案は review-page が警告する）。",
+        "箇条書きより、図・表・グラフを証拠にする（図・絵・表・グラフ、または図形・線で組んだ図が主役でない案は ng。"
+        "選ばれた案が ng だと finalize が止まる）。",
     ),
     _m(
         "R18",
@@ -333,7 +334,7 @@ _FRAGMENT_RULES = ("R22", "R18", "R31", "R28", "R25")  # 断片単位の検査
 _NO_BODY = {"cover", "closing", "divider"}
 _BUILD_RULES = ("R20", "R23", "R26")  # build 時の check（HTML を測る）で検査する。evaluate では実行しない
 _BUILD_MESSAGE = "build 時の check（chromeSpec・fontMin など）で検査します"
-_WARN_ONLY = {"R15", "R17", "R20", "R22", "R30"}  # 近似で警告するルール。必須でも ng にしない
+_WARN_ONLY = {"R15", "R20", "R22", "R30"}  # 近似で警告するルール。必須でも ng にしない
 _AI_PAGE_RULES = {
     "R05",
     "R19",
@@ -633,4 +634,28 @@ def pending_ai(work, home=None) -> list[str]:
     out = [label(x, "全体") for x in res["deck"] if x["status"] == "pending"]
     for nn, pg in res["pages"].items():
         out += [label(x, f"S{nn}") for x in pg["deck_rules"] if x["status"] == "pending"]
+    return out
+
+
+GATE_RULES = ("R17", "R35", "R36", "R37")  # finalize が、選ばれた案の ng で止めるルール
+
+
+def gate_problems(work, picked: dict[str, str], home=None) -> list[str]:
+    """選ばれた案（picked: {"02": "R1"}）のゲートのルール（GATE_RULES）の ng を、1 件 1 文で返す。
+    無効にしたルールは evaluate に出ないので数えない。判定待ち（pending）は pending_ai が止めるので数えない。"""
+    res = evaluate(work, home)
+    names = {r["id"]: r["name"] for r in res["rules"]}
+
+    def line(place, x):
+        msg = f"（{x['message']}）" if x["message"] else ""
+        return f"{place}: {x['rule']} {names[x['rule']]} が NG です{msg}"
+
+    def ng(items):
+        return [x for x in items if x["rule"] in GATE_RULES and x["status"] == "ng"]
+
+    out = [line("資料全体", x) for x in ng(res["deck"])]
+    for nn, pick in sorted(picked.items()):
+        pg = res["pages"].get(nn)
+        if pg:
+            out += [line(f"S{nn}", x) for x in ng(pg["deck_rules"] + pg["variants"].get(pick, []))]
     return out

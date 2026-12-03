@@ -278,3 +278,85 @@ def test_理由のないなしは止める(value):
     msg = "S02: 図表が「なし」だけです。理由を「図表: なし（理由: …）」の形で書いてください"
     assert msg in _page([*FULL, f"- 図表: {value}"])
     assert msg not in _page([*FULL, "- 図表: なし（理由: 定義の説明だけのため）"])
+
+
+# --- finalize のゲート（consulting.gate_problems） ---
+
+TABLE = '<div class="pp-table"></div><div class="pp-text" data-role="caption">出所: x</div>'
+
+
+def _gate_work(tmp_path, design=None, pages=None, variants=None):
+    from pptx_maker import rulebook
+
+    work = _work(tmp_path, _md(pages or {"S02": FULL, "S03": FULL}), design or _design())
+    for name, html in (variants or {}).items():
+        (work / "slides" / name).write_text(html, encoding="utf-8")
+    rulebook.import_reviews(
+        work,
+        {
+            "reviews": [
+                {"rule": r, "page": nn, "status": "ok", "message": ""} for r in ("R35", "R36") for nn in ("02", "03")
+            ]
+        },
+    )
+    return work
+
+
+def test_gate_problems_は選ばれた案の_R17_ng_だけ返す(tmp_path):
+    from pptx_maker import consulting
+
+    work = _gate_work(tmp_path, variants={"02-R2.html": TABLE, "03-R1.html": TABLE, "03-R2.html": TABLE})
+    got = consulting.gate_problems(work, {"02": "R1", "03": "R1"})
+    assert [g for g in got if g.startswith("S02: R17 本体は視覚的な証拠 が NG です")]
+    assert not [g for g in got if g.startswith("S03")]
+    assert consulting.gate_problems(work, {"02": "R2", "03": "R1"}) == []  # 選ばれなかった案の ng は数えない
+
+
+def test_gate_problems_は_R36_の_ng_を理由つきで返す(tmp_path):
+    from pptx_maker import consulting, rulebook
+
+    work = _gate_work(tmp_path, variants={f"{nn}-R{k}.html": TABLE for nn in ("02", "03") for k in (1, 2)})
+    rulebook.import_reviews(
+        work, {"reviews": [{"rule": "R36", "page": "02", "status": "ng", "message": "基準が読み取れない"}]}
+    )
+    assert consulting.gate_problems(work, {"02": "R1", "03": "R1"}) == [
+        "S02: R36 図の自立性 が NG です（基準が読み取れない）"
+    ]
+
+
+def test_gate_problems_は資料全体の_R37_ng_を返す(tmp_path):
+    from pptx_maker import consulting
+
+    work = _gate_work(
+        tmp_path,
+        design=_design(criteria=GOOD[:1]),
+        variants={f"{nn}-R{k}.html": TABLE for nn in ("02", "03") for k in (1, 2)},
+    )
+    got = consulting.gate_problems(work, {"02": "R1", "03": "R1"})
+    assert got
+    assert got[0].startswith("資料全体: R37 成功条件との対応 が NG です")
+    assert all("R37 成功条件との対応 が NG です" in g for g in got)  # 紐づく K がないページ側の ng も含む
+
+
+def test_gate_problems_は_pending_を返さない(tmp_path):
+    from pptx_maker import consulting
+
+    work = _work(tmp_path, _md({"S02": FULL, "S03": FULL}), _design())
+    for nn in ("02", "03"):
+        for k in (1, 2):
+            (work / "slides" / f"{nn}-R{k}.html").write_text(TABLE, encoding="utf-8")
+    assert consulting.gate_problems(work, {"02": "R1", "03": "R1"}) == []  # R35・R36 は判定待ち（pending_ai が止める）
+
+
+def test_gate_problems_は無効にしたルールを数えない(tmp_path):
+    import json
+
+    from pptx_maker import consulting
+
+    home = tmp_path / "home"
+    (home / "rules").mkdir(parents=True)
+    (home / "rules" / "custom.json").write_text(
+        json.dumps({"custom": [], "overrides": {"R17": {"enabled": False}}}), encoding="utf-8"
+    )
+    work = _gate_work(tmp_path / "w")
+    assert consulting.gate_problems(work, {"02": "R1", "03": "R1"}, home) == []

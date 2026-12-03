@@ -7,7 +7,7 @@ import pytest
 from pptx import Presentation
 from pptx_maker import cli, consulting, paths, rulebook
 
-from tests._flow import write_choices, write_slide
+from tests._flow import relax_gate, write_choices, write_slide
 from tests.test_review_page_render import CLIP
 
 pytestmark = pytest.mark.slow  # ブラウザ（Chromium）で開く
@@ -46,6 +46,7 @@ def env(tmp_path, monkeypatch, run, pkg):
     write_slide(work / "slides", "01", (comp / "cover.html").read_text(encoding="utf-8"))
     write_slide(work / "slides", "02", (comp / "text.html").read_text(encoding="utf-8"))
     (work / "script.md").write_text(SCRIPT, encoding="utf-8")
+    relax_gate(work, tmp_path / "home")
     return base, work, tmp_path / "home"
 
 

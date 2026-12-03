@@ -505,18 +505,33 @@ function setBig(nn) {
 function touch(nn) { if (S[nn].status === "approved") { S[nn].status = "saved"; S[nn].fr = null; } $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; }
 function hasEdits(nn) { return Object.keys(S[nn].edits).length > 0; }
 function approveOne(nn) { if (!S[nn].pick) S[nn].pick = shown(nn); S[nn].status = "approved"; S[nn].fr = (FR[nn] || {})[S[nn].pick] || null; }
+var GATE = {R17: 1, R35: 1, R36: 1, R37: 1};  // finalize が選んだ案の NG で止めるルール（R35・R36 は判定待ちも一括承認から外す）
+function gateIssues(nn) {  // 選んだ案の、ゲートの NG（と R35・R36 の判定待ち）。RV がない・案が未選択なら空
+  var k = S[nn].pick;
+  if (!RV || !RV.pages[nn] || !k) return [];
+  return pageRules(nn, k).filter(function (x) { return (GATE[x.rule] && x.status === "ng") || ((x.rule === "R35" || x.rule === "R36") && x.status === "pending"); });
+}
+function gateNames(nn) { return gateIssues(nn).map(function (x) { return x.rule + (x.status === "pending" ? "（判定待ち）" : ""); }).join("・"); }
+function gateNote(nn) {  // 個別承認のカードの警告。NG は「直さないと止まる」、判定待ちだけなら「承認のあとで判定する」
+  var is = gateIssues(nn), ng = is.filter(function (x) { return x.status === "ng"; }), pe = is.filter(function (x) { return x.status === "pending"; });
+  var s = "";
+  if (ng.length) s += "この案には finalize で止まる指摘があります: " + ng.map(function (x) { return x.rule; }).join("・") + "。承認はできますが、直さないと finalize で止まります。";
+  if (pe.length) s += (s ? " " : "") + pe.map(function (x) { return x.rule; }).join("・") + " の AI 判定がまだです。承認のあとで判定を記録すれば finalize できます。";
+  return s;
+}
 function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
-  var done = [], why = {edits: [], comment: [], nopick: []};
+  var done = [], why = {edits: [], comment: [], gate: [], nopick: []};
   order.forEach(function (nn) {
     var s = S[nn];
     if (s.status === "approved") return;
     if (!s.pick) why.nopick.push(nn);
     else if (hasEdits(nn)) why.edits.push(nn);
     else if (s.comment.trim()) why.comment.push(nn);
+    else if (gateIssues(nn).length) why.gate.push(nn + " " + gateNames(nn));
     else { approveOne(nn); done.push(nn); }
   });
   refresh();
-  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["コメントあり", why.comment], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
+  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["コメントあり", why.comment], ["ゲートの NG あり（直してから承認。個別の承認は警告つきで可）", why.gate], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
   $("rv-bulk-msg").textContent = "承認 " + done.length + " 件" + (parts.length ? "。承認しなかったページ: " + parts.join("、") : "。");
 }
 function confirmed(nn) { return !!BODY[nn] && S[nn].status === "approved"; }  // 人の確認は承認で済む（本文のページだけ）
@@ -578,7 +593,7 @@ order.forEach(function (nn) {
     undo.hidden = !appr;
     er.hidden = !editing(nn);
     eb.textContent = editing(nn) ? "編集を終える" : "編集";
-    note.textContent = appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : cm ? "コメントがあるうちは承認できません。Claude に直してもらってから承認してください。" : "直したい点があればコメント欄へ。よければ「承認」。";
+    note.textContent = (appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : cm ? "コメントがあるうちは承認できません。Claude に直してもらってから承認してください。" : "直したい点があればコメント欄へ。よければ「承認」。") + (s.pick && !cm ? gateNote(nn) : "");
   });
 });
 

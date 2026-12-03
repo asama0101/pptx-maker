@@ -17,6 +17,7 @@
 | adr/0003-edit-skill-folds-back-into-html.md | 作成後の修正・取り込みは、PPTX を直接書き換えず、元データ（HTML）へ反映して作り直す |
 | adr/0004-charts-are-native-not-pictures.md | グラフはネイティブのグラフで書き、絵（SVG）で描かない |
 | adr/0005-success-criteria-gate-purpose-fit.md | 目的を成功条件に分け、ページとの対応を `lint-script` で止める |
+| adr/0006-finalize-gates-on-selected-variant-ng.md | 選ばれた案の R17・R35・R36・R37 の NG で `finalize` を止める（一括承認からは外す） |
 
 ## 実装計画（どの順で作るか）
 進行中の計画はない（完了した計画は `plans/archive/`）。
