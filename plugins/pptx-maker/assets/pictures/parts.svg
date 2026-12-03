@@ -1,7 +1,8 @@
 <!-- 絵（pp-picture）の部品。必要な <symbol> を、スライドの <svg> の <defs> に写して、<use href="#i-xxx" x y width height/> で置く。
      色は sv-f-*（塗り）・sv-s-*（線）のクラスだけ（テーマの変数。リテラルの色は check が警告する）。アイコンは 64×64 の座標。
      種類: i-user 利用者 / i-pc 端末 / i-server サーバ / i-db DB（円柱）/ i-router ルーター / i-switch スイッチ / i-fw FW / i-lb LB
-           / i-cloud クラウド / i-internet インターネット / i-alert 障害点 / i-doc 文書。
+           / i-cloud クラウド / i-internet インターネット / i-alert 障害点 / i-doc 文書
+           / i-rack ラックの正面 / i-building 建物（拠点・DC）/ i-shield 盾（防御）。
      矢じりは m-acc（基調色）・m-emph（強調色。目立たせたい点だけ）。線は stroke-width 3〜4、破線は stroke-dasharray="10 6"。 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute">
   <defs>
@@ -71,6 +72,24 @@
       <path d="M14 6 H40 L52 18 V58 H14 Z" class="sv-f-white sv-s-accent" stroke-width="3" stroke-linejoin="round"/>
       <path d="M40 6 V18 H52" class="sv-f-none sv-s-accent" stroke-width="3"/>
       <path d="M22 30 H44 M22 38 H44 M22 46 H36" class="sv-f-none sv-s-accent" stroke-width="3"/>
+    </symbol>
+    <symbol id="i-rack" viewBox="0 0 64 64">
+      <rect x="10" y="4" width="44" height="56" rx="3" class="sv-f-dark"/>
+      <rect x="14" y="9" width="36" height="9" rx="1.5" class="sv-f-accent"/>
+      <rect x="14" y="21" width="36" height="9" rx="1.5" class="sv-f-accent"/>
+      <rect x="14" y="33" width="36" height="9" rx="1.5" class="sv-f-accent"/>
+      <rect x="14" y="45" width="36" height="9" rx="1.5" class="sv-f-mid"/>
+      <circle cx="19" cy="13.5" r="2" class="sv-f-white"/><circle cx="19" cy="25.5" r="2" class="sv-f-white"/><circle cx="19" cy="37.5" r="2" class="sv-f-white"/>
+    </symbol>
+    <symbol id="i-building" viewBox="0 0 64 64">
+      <rect x="12" y="8" width="40" height="52" rx="2" class="sv-f-accent"/>
+      <rect x="19" y="15" width="8" height="8" class="sv-f-white"/><rect x="37" y="15" width="8" height="8" class="sv-f-white"/>
+      <rect x="19" y="29" width="8" height="8" class="sv-f-white"/><rect x="37" y="29" width="8" height="8" class="sv-f-white"/>
+      <rect x="26" y="45" width="12" height="15" class="sv-f-dark"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 64 64">
+      <path d="M32 5 L55 13 V32 C55 46 45 55 32 60 C19 55 9 46 9 32 V13 Z" class="sv-f-accent" stroke-linejoin="round"/>
+      <path d="M21 32 L29 40 L44 24" class="sv-f-none sv-s-white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
   </defs>
 </svg>

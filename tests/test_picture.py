@@ -278,6 +278,9 @@ def test_parts_svgは正しいXMLで必要なidを持ち色はクラスだけで
         "i-internet",
         "i-alert",
         "i-doc",
+        "i-rack",
+        "i-building",
+        "i-shield",
         "m-acc",
         "m-emph",
     }
