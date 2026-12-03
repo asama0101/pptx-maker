@@ -468,6 +468,11 @@ def cmd_choices_import(args) -> int:
         )
         # 選択・編集は古い番号で取り込んだ。続けて番号を書き換える（失敗したら、取り込みも含めて元に戻す）
         reslided = reslide.apply(work, slides, undo=undo) if slides is not None else None
+        if reslided is not None:  # import_text の結果は古い番号。新しい番号に付け替える（削除したページの分は除く）
+            new = {r["from"]: r["to"] for r in reslided["renamed"]}
+            gone = set(reslided["deleted"])
+            commented = [{**c, "slide": new.get(c["slide"], c["slide"])} for c in commented if c["slide"] not in gone]
+            edited = [{**e, "slide": new.get(e["slide"], e["slide"])} for e in edited if e["slide"] not in gone]
     except (OSError, ValueError) as e:
         if undo is not None:
             reslide.restore(work, undo)

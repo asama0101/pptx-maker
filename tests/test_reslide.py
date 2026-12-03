@@ -297,3 +297,20 @@ def test_predecessor_changed_は直前のページが変わったページ(full)
     out = reslide.apply(full, OPS)
     # 新しい並び: 01, 04(→02), 02(→03), 05(→04)。直前のページが変わるのは 02・03・04
     assert sorted(out["predecessor_changed"]) == ["02", "03", "04"]
+
+
+def test_rewrite_design_表の_2_列目と見出しの残りの_SNN_も_warnings_に出す(work):
+    p = reslide.plan(work, {"order": ["01", "04", "02", "05"], "delete": ["03"]})
+    md = "| S02 | 決定は S04 を参照 |\n### S04 原価（S02 と対）\n"
+    got, warnings = reslide.rewrite_design(md, p)
+    assert got.startswith("| S03 | 決定は S04 を参照 |")
+    assert any("S04" in w and "決定は" in w for w in warnings)
+    assert any("S02" in w and "原価" in w for w in warnings)
+
+
+def test_script_warnings_本文の_SNN_を出す(work):
+    p = reslide.plan(work, {"order": ["01", "04", "02", "05"], "delete": ["03"]})
+    md = SCRIPT + "- 補足: S03 を参照\n"
+    warnings = reslide.script_warnings(md, p)
+    assert any("script.md" in w and "S03" in w for w in warnings)
+    assert not any("## S0" in w for w in warnings)  # 見出しは書き換えるので警告しない

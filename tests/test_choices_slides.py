@@ -146,6 +146,16 @@ def test_choices_import_編集と並べ替えを同時に取り込める(work, t
     page = {**_saved("R2"), "edits": {"R2": {"ef": ef, "items": {"0": {"text": ["直した文言"]}}}}}
     assert cli.main(_paste(work, tmp_path, {"02": page}, slides=OPS)) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["edited"] == [{"slide": "02", "variant": "R2", "items": 1}]  # 古い番号で取り込む
+    assert out["edited"] == [{"slide": "03", "variant": "R2", "items": 1}]  # 出力は新しい番号（前の 02 → 03）
     assert "直した文言" in (work / "slides" / "03-R2.html").read_text(encoding="utf-8")  # 動かした先の 03 に入っている
     assert "直した文言" not in (work / "slides" / "02-R2.html").read_text(encoding="utf-8")
+
+
+def test_choices_import_出力の_comments_と_edited_は新しい番号になる(work, tmp_path, capsys):
+    ef = choices.fragment_hash(candidates.collect(work)["04"]["R2"])
+    page4 = {**_saved("R2", "直して"), "edits": {"R2": {"ef": ef, "items": {"0": {"text": ["直した"]}}}}}
+    pages = {"03": _saved("R1", "削除するページのコメント"), "04": page4}
+    assert cli.main(_paste(work, tmp_path, pages, slides=OPS)) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert [c["slide"] for c in out["comments"]] == ["02"]  # 前の 04 → 新しい 02。削除した 03 の分は出さない
+    assert [e["slide"] for e in out["edited"]] == ["02"]

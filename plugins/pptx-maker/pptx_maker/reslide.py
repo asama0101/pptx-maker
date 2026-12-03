@@ -86,6 +86,28 @@ def _nl(lines: list[str]) -> list[str]:
     return [*lines[:-1], lines[-1] + "\n"]
 
 
+def _stale_refs(body: str, plan: Plan, start: int = 0) -> list[str]:
+    """行の `start` 以降にある `SNN` のうち、削除したか番号が変わるものを返す。"""
+    return [
+        m.group(1)
+        for m in _REF.finditer(body, start)
+        if m.group(1) in plan.delete or plan.mapping.get(m.group(1), m.group(1)) != m.group(1)
+    ]
+
+
+def script_warnings(md: str, plan: Plan) -> list[str]:
+    """原稿の見出し以外の行にある `SNN`（書き換えない）のうち、削除したか番号が変わるものを警告にする。"""
+    out: list[str] = []
+    for no, line in enumerate(md.splitlines(), 1):
+        if script_lint._SLIDE.match(line):
+            continue
+        out += [
+            f"script.md の {no} 行目に S{n} があります（書き換えていません）: {line.strip()}"
+            for n in _stale_refs(line, plan)
+        ]
+    return out
+
+
 def rewrite_script(md: str, plan: Plan) -> str:
     """原稿の `## SNN` の見出しを新しい番号にし、削除するページの節（次の `## SNN` の手前まで）を消して、
     節を新しい番号の順に並べ直す（見出しの前の部分は、そのまま先頭に残す）。"""
@@ -128,6 +150,7 @@ def rewrite_design(md: str, plan: Plan) -> tuple[str, list[str]]:
             if old in plan.delete:
                 skip_level = len(m.group(1))
                 continue
+            warnings += _line_warnings(body, plan, no, m.end(2))
             if old in plan.mapping:
                 line = line[: m.start(2)] + plan.mapping[old] + line[m.end(2) :]
             out.append(line)
@@ -137,6 +160,7 @@ def rewrite_design(md: str, plan: Plan) -> tuple[str, list[str]]:
             old = r.group(2)
             if old in plan.delete:
                 continue
+            warnings += _line_warnings(body, plan, no, r.end(2))
             if old in plan.mapping:
                 line = line[: r.start(2)] + plan.mapping[old] + line[r.end(2) :]
             out.append(line)
@@ -150,12 +174,16 @@ def rewrite_design(md: str, plan: Plan) -> tuple[str, list[str]]:
             line = _REF.sub(lambda x: f"S{plan.mapping.get(x.group(1), x.group(1))}", line)
             out.append(line)
             continue
-        for ref in _REF.finditer(body):
-            old = ref.group(1)
-            if old in plan.delete or plan.mapping.get(old, old) != old:
-                warnings.append(f"design.md の {no} 行目に S{old} があります（書き換えていません）: {body.strip()}")
+        warnings += _line_warnings(body, plan, no, 0)
         out.append(line)
     return "".join(_sort_runs(out)), warnings
+
+
+def _line_warnings(body: str, plan: Plan, no: int, start: int) -> list[str]:
+    return [
+        f"design.md の {no} 行目に S{n} があります（書き換えていません）: {body.strip()}"
+        for n in _stale_refs(body, plan, start)
+    ]
 
 
 def _sort_runs(lines: list[str]) -> list[str]:
@@ -304,7 +332,8 @@ def _apply(work: Path, p: Plan) -> dict:
     frag_map: dict[str, dict[str, str]] = {}
     for old, new in p.mapping.items():
         frag_map[new] = {choices.page_frag(old_cands[old]): choices.page_frag(new_variants(old))}
-    script_md = rewrite_script(paths.read_text(work / "script.md"), p)
+    old_script = paths.read_text(work / "script.md")
+    script_md = rewrite_script(old_script, p)
     design_md, warnings = (
         rewrite_design(paths.read_text(work / "design.md"), p) if (work / "design.md").is_file() else (None, [])
     )
@@ -317,6 +346,7 @@ def _apply(work: Path, p: Plan) -> dict:
         paths.write_text(work / "design.md", design_md)
     if reviews or (work / rulebook.REVIEW_FILE).is_file():
         rulebook.write_reviews(work, new_reviews)
+    warnings += script_warnings(old_script, p)
     warnings += [f"原稿・設計図の検査: {m}" for m in script_lint.lint(script_md, design_md)]
     return {
         "renamed": [{"from": o, "to": n} for o, n in sorted(p.mapping.items()) if o != n],
