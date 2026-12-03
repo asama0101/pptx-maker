@@ -5,11 +5,15 @@
 （書き忘れた番号が、黙って削除されないようにする）。表紙（先頭）と裏表紙（`layout: closing`）は固定。
 """
 
+import contextlib
+import json
 import re
+import shutil
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
-from . import paths, script_lint
+from . import candidates, choices, paths, rulebook, script_lint
 
 _NN = re.compile(r"\d{2}")
 _FILE = re.compile(r"(\d{2})-R[1-4]\.html")
@@ -75,20 +79,33 @@ def plan(work: Path, ops: object) -> Plan:
     return Plan(order=list(order), delete=list(delete), mapping={old: f"{i:02d}" for i, old in enumerate(order, 1)})
 
 
+def _nl(lines: list[str]) -> list[str]:
+    """最後の行に改行がなければ足す（並べ替えで、次の行とつながらないように）。"""
+    if not lines or lines[-1].endswith("\n"):
+        return lines
+    return [*lines[:-1], lines[-1] + "\n"]
+
+
 def rewrite_script(md: str, plan: Plan) -> str:
-    """原稿の `## SNN` の見出しを新しい番号にし、削除するページの節（次の `## SNN` の手前まで）を消す。"""
-    out: list[str] = []
-    skip = False
+    """原稿の `## SNN` の見出しを新しい番号にし、削除するページの節（次の `## SNN` の手前まで）を消して、
+    節を新しい番号の順に並べ直す（見出しの前の部分は、そのまま先頭に残す）。"""
+    head: list[str] = []
+    sections: list[tuple[int, list[str]]] = []
     for line in md.splitlines(keepends=True):
         m = script_lint._SLIDE.match(line.rstrip("\r\n"))
         if m:
             old = m.group(1)[1:]
-            skip = old in plan.delete
-            if not skip:
-                line = f"## S{plan.mapping[old]}" + line[len(f"## S{old}") :]
-        if not skip:
-            out.append(line)
-    return "".join(out)
+            if old in plan.mapping:
+                sections.append((int(plan.mapping[old]), [f"## S{plan.mapping[old]}" + line[len(f"## S{old}") :]]))
+            else:
+                sections.append((-1, []))  # 削除するページ（中身は捨てる）
+        elif sections:
+            if sections[-1][0] >= 0:
+                sections[-1][1].append(line)
+        else:
+            head.append(line)
+    kept = sorted((x for x in sections if x[0] >= 0), key=lambda x: x[0])
+    return "".join(head) + "".join("".join(_nl(lines)) for _, lines in kept)
 
 
 def rewrite_design(md: str, plan: Plan) -> tuple[str, list[str]]:
@@ -138,12 +155,45 @@ def rewrite_design(md: str, plan: Plan) -> tuple[str, list[str]]:
             if old in plan.delete or plan.mapping.get(old, old) != old:
                 warnings.append(f"design.md の {no} 行目に S{old} があります（書き換えていません）: {body.strip()}")
         out.append(line)
-    return "".join(out), warnings
+    return "".join(_sort_runs(out)), warnings
 
 
-def rewrite_reviews(reviews: list[dict], plan: Plan, page_frags: dict[str, str]) -> list[dict]:
+def _sort_runs(lines: list[str]) -> list[str]:
+    """続けて並ぶ「SNN の見出しの節」と「先頭の列が SNN の表の行」を、新しい番号の順に並べ直す。"""
+    units: list[tuple[str, int, int, list[str]]] = []  # (種類, 見出しの階層, 番号, 行)
+    i = 0
+    while i < len(lines):
+        body = lines[i].rstrip("\r\n")
+        if m := _HEAD.match(body):
+            level, j = len(m.group(1)), i + 1
+            while j < len(lines) and not ((h := re.match(r"^(#{1,6})[ \t]", lines[j])) and len(h.group(1)) <= level):
+                j += 1
+            units.append(("sec", level, int(m.group(2)), lines[i:j]))
+            i = j
+        elif r := _ROW.match(body):
+            units.append(("row", 0, int(r.group(2)), [lines[i]]))
+            i += 1
+        else:
+            units.append(("other", 0, 0, [lines[i]]))
+            i += 1
+    out: list[str] = []
+    k = 0
+    while k < len(units):
+        kind, level = units[k][0], units[k][1]
+        j = k + 1
+        while kind != "other" and j < len(units) and units[j][:2] == (kind, level):
+            j += 1
+        group = units[k:j] if kind == "other" else sorted(units[k:j], key=lambda u: u[2])
+        for u in group:
+            out += _nl(u[3]) if kind != "other" else u[3]
+        k = j
+    return out
+
+
+def rewrite_reviews(reviews: list[dict], plan: Plan, frag_map: dict[str, dict[str, str]]) -> list[dict]:
     """AI 判定の記録の `page` を新しい番号にする。削除するページと資料全体（`deck`）の判定は除く。
-    `page_frags`（新しい番号 → 計算し直した `frag`）にあるページは `frag` を置き換える（ないものは元のまま）。"""
+    `frag_map`（新しい番号 → {動かす前の frag: 計算し直した frag}）にある `frag` は置き換える
+    （動かす前に今の断片と一致していたものだけを入れる。ないものは元のまま）。"""
     out: list[dict] = []
     for r in reviews:
         page = r["page"]
@@ -151,7 +201,165 @@ def rewrite_reviews(reviews: list[dict], plan: Plan, page_frags: dict[str, str])
             continue
         new = plan.mapping.get(page, page)
         r2 = {**r, "page": new}
-        if new in page_frags and page in plan.mapping:
-            r2["frag"] = page_frags[new]
+        if r.get("frag") in frag_map.get(new, {}) and page in plan.mapping:
+            r2["frag"] = frag_map[new][r["frag"]]
         out.append(r2)
     return out
+
+
+UNDO = ".undo"
+_ITEMS = ("slides", "choices", "script.md", "design.md", "rule-review.json")
+
+
+def backup(work: Path) -> Path:
+    """書き換える前の元データを `<work>/.undo/reslide-<時刻>/` にコピーする（あるものだけ）。"""
+    work = Path(work)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = work / UNDO / f"reslide-{stamp}"
+    n = 1
+    while dest.exists():
+        n += 1
+        dest = work / UNDO / f"reslide-{stamp}-{n}"
+    dest.mkdir(parents=True)
+    for name in _ITEMS:
+        src = work / name
+        if src.is_dir():
+            shutil.copytree(src, dest / name)
+        elif src.is_file():
+            shutil.copy2(src, dest / name)
+    return dest
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    elif path.exists():
+        path.unlink()
+
+
+def restore(work: Path, undo: Path) -> None:
+    """今の元データの該当ファイルを消して、バックアップの中身で置き換える（バックアップにないものは、今もなくす）。"""
+    work, undo = Path(work), Path(undo)
+    for name in _ITEMS:
+        _remove(work / name)
+        _remove(work / f"{name}.reslide")
+        src = undo / name
+        if src.is_dir():
+            shutil.copytree(src, work / name)
+        elif src.is_file():
+            shutil.copy2(src, work / name)
+
+
+def apply(work: Path, ops: object, *, undo: Path | None = None) -> dict:
+    """`ops` を検査し、バックアップを取って、元データの番号を書き換える。失敗したらバックアップから全部戻す。
+    `undo` が渡されたら、そのバックアップを使う（自分では取らない。呼び出し側が失敗時に戻す）。
+    戻り値は、`renamed`・`deleted`・`approvals_kept`・`approvals_dropped`・`predecessor_changed`・`warnings`・`undo`。"""
+    work = Path(work)
+    p = plan(work, ops)
+    own = undo is None
+    undo = backup(work) if undo is None else Path(undo)
+    try:
+        out = _apply(work, p)
+    except BaseException:
+        restore(work, undo)
+        if own:
+            shutil.rmtree(undo, ignore_errors=True)
+            with contextlib.suppress(OSError):
+                (work / UNDO).rmdir()  # 空になったときだけ消える
+        raise
+    out["undo"] = str(undo)
+    return out
+
+
+def _apply(work: Path, p: Plan) -> dict:
+    ids, _ = _current(work)
+    old_cands = candidates.collect(work)
+    reviews = rulebook.read_reviews(work)
+    slides_dir, choices_dir = work / "slides", work / "choices"
+
+    def raw(nn: str, key: str) -> str:
+        return paths.read_text(slides_dir / f"{nn}-{key}.html")
+
+    def new_variants(old: str) -> dict[str, str]:
+        return {k: candidates.prefixed(raw(old, k), p.mapping[old], k) for k in old_cands[old]}
+
+    # 選択（choices/<NN>.json）: 承認は、動かす前に今の断片と一致していたものだけ、動かした後の断片で指紋を計算し直す
+    new_choices: dict[str, dict] = {}
+    kept: list[str] = []
+    dropped: list[str] = []
+    for old, new in p.mapping.items():
+        f = choices_dir / f"{old}.json"
+        if not f.is_file():
+            continue
+        data = json.loads(paths.read_text(f))
+        if data.get("status") == "approved":
+            pick = data.get("pick")
+            if pick in old_cands[old] and data.get("frag") == choices.fragment_hash(old_cands[old][pick]):
+                data["frag"] = choices.fragment_hash(new_variants(old)[pick])
+                kept.append(new)
+            else:
+                dropped.append(new)
+        new_choices[new] = data
+    # ページ単位の AI 判定: 動かす前に今の全案と一致していた frag だけ、計算し直す
+    frag_map: dict[str, dict[str, str]] = {}
+    for old, new in p.mapping.items():
+        frag_map[new] = {choices.page_frag(old_cands[old]): choices.page_frag(new_variants(old))}
+    script_md = rewrite_script(paths.read_text(work / "script.md"), p)
+    design_md, warnings = (
+        rewrite_design(paths.read_text(work / "design.md"), p) if (work / "design.md").is_file() else (None, [])
+    )
+    new_reviews = rewrite_reviews(reviews, p, frag_map)
+    # 書き込み（slides・choices は別名のフォルダに組み立ててから置き換える）
+    _rebuild_slides(slides_dir, p)
+    _rebuild_choices(choices_dir, new_choices)
+    paths.write_text(work / "script.md", script_md)
+    if design_md is not None:
+        paths.write_text(work / "design.md", design_md)
+    if reviews or (work / rulebook.REVIEW_FILE).is_file():
+        rulebook.write_reviews(work, new_reviews)
+    warnings += [f"原稿・設計図の検査: {m}" for m in script_lint.lint(script_md, design_md)]
+    return {
+        "renamed": [{"from": o, "to": n} for o, n in sorted(p.mapping.items()) if o != n],
+        "deleted": list(p.delete),
+        "approvals_kept": sorted(kept),
+        "approvals_dropped": sorted(dropped),
+        "predecessor_changed": _predecessor_changed(ids, p),
+        "warnings": warnings,
+    }
+
+
+def _rebuild_slides(src: Path, p: Plan) -> None:
+    """`slides/` を、番号を付け替えた断片（削除するページの分は除く）で作り直す。断片でないファイルはそのまま残す。"""
+    tmp = src.with_name(src.name + ".reslide")
+    _remove(tmp)
+    tmp.mkdir()
+    for f in sorted(src.iterdir()):
+        m = _FILE.fullmatch(f.name)
+        if not m:
+            shutil.copy2(f, tmp / f.name)
+        elif m.group(1) in p.mapping:
+            shutil.copy2(f, tmp / (p.mapping[m.group(1)] + f.name[2:]))
+    shutil.rmtree(src)
+    tmp.rename(src)
+
+
+def _rebuild_choices(src: Path, new_choices: dict[str, dict]) -> None:
+    """`choices/` を、付け替えた選択で作り直す（`<NN>.json` 以外のファイルはそのまま残す）。"""
+    if not src.is_dir() and not new_choices:
+        return
+    tmp = src.with_name(src.name + ".reslide")
+    _remove(tmp)
+    tmp.mkdir()
+    if src.is_dir():
+        for f in sorted(src.iterdir()):
+            if not (f.suffix == ".json" and _NN.fullmatch(f.stem)):
+                shutil.copy2(f, tmp / f.name)
+    for new, data in new_choices.items():
+        paths.write_json(tmp / f"{new}.json", data)
+    _remove(src)
+    tmp.rename(src)
+
+
+def _predecessor_changed(ids: list[str], p: Plan) -> list[str]:
+    before = {nn: (ids[i - 1] if i else None) for i, nn in enumerate(ids)}
+    return [p.mapping[nn] for i, nn in enumerate(p.order) if (p.order[i - 1] if i else None) != before[nn]]

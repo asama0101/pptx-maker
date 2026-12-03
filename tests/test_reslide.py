@@ -4,7 +4,7 @@
 from pathlib import Path
 
 import pytest
-from pptx_maker import candidates, reslide
+from pptx_maker import candidates, reslide, script_lint
 
 from tests._flow import write_slide
 
@@ -96,6 +96,17 @@ def test_rewrite_script_見出しだけ付け替える(work):
     assert got.startswith("# 題\n\n## S01 表紙")
 
 
+def test_rewrite_script_と_design_は新しい番号の順に並べ直す(work):
+    p = reslide.plan(work, {"order": ["01", "03", "02", "04", "05"], "delete": []})
+    md = reslide.rewrite_script(SCRIPT, p)
+    assert [s["id"] for s in script_lint.parse(md)] == ["S01", "S02", "S03", "S04", "S05"]
+    assert [s["title"] for s in script_lint.parse(md)] == ["表紙", "原因", "現状", "打ち手", "まとめ"]
+    design, _ = reslide.rewrite_design(DESIGN, p)
+    rows = [ln.split("|")[1].strip() for ln in design.splitlines() if ln.startswith("| S")]
+    assert rows == ["S01", "S02", "S03", "S04", "S05"]
+    assert design.index("### S02\n- 接続語: なぜなら") < design.index("### S03\n- 接続語: はじめに")
+
+
 def test_rewrite_design_見出し_表_求める決定を付け替える(work):
     p = reslide.plan(work, {"order": ["01", "04", "02", "05"], "delete": ["03"]})
     got, warnings = reslide.rewrite_design(DESIGN, p)
@@ -127,7 +138,8 @@ def test_rewrite_reviews_付け替え_deck_削除_frag(work):
         {"rule": "R05", "page": "04", "status": "ok", "message": "", "frag": "cccccccccccc"},
         {"rule": "R03", "page": "deck", "status": "ok", "message": ""},
     ]
-    got = reslide.rewrite_reviews(reviews, p, {"03": "dddddddddddd"})  # 新しい番号 03（前の 02）だけ計算し直す
+    # 新しい番号 03（前の 02）の frag だけ計算し直す。一致していなかった frag（ここでは cccc…）は変えない
+    got = reslide.rewrite_reviews(reviews, p, {"03": {"aaaaaaaaaaaa": "dddddddddddd"}})
     assert got == [
         {"rule": "R05", "page": "03", "status": "ok", "message": "", "frag": "dddddddddddd"},
         {"rule": "R05", "page": "02", "status": "ok", "message": "", "frag": "cccccccccccc"},
@@ -139,3 +151,149 @@ def test_prefixed_は_collect_と同じ接頭辞を付ける(work):
     raw = (work / "slides" / "03-R1.html").read_text(encoding="utf-8")
     assert candidates.prefixed(raw, "03", "R1") == cands["03"]["R1"]
     assert "s03r1-" in cands["03"]["R1"]
+
+
+# ---- apply: バックアップ・書き換え・承認と判定の引き継ぎ・失敗時の復元 ----
+
+import json  # noqa: E402
+
+from pptx_maker import choices, lifecycle, rulebook  # noqa: E402
+
+OPS = {"order": ["01", "04", "02", "05"], "delete": ["03"]}  # 03（絵のあるページ）を削除
+MOVE = {"order": ["01", "03", "02", "04", "05"], "delete": []}  # 02 と 03 を入れ替え（絵のあるページが動く）
+
+
+@pytest.fixture
+def full(work) -> Path:
+    """全ページ承認済み（frag つき）・ページ単位の判定 R05 と資料全体の判定 R03 がある作業フォルダ。"""
+    cands = candidates.collect(work)
+    d = work / "choices"
+    d.mkdir()
+    for nn in cands:
+        page = {"at": "2026-12-04T00:00:00+00:00", "comment": "", "pick": "R1", "status": "approved"}
+        page["frag"] = choices.fragment_hash(cands[nn]["R1"])
+        (d / f"{nn}.json").write_text(json.dumps(page), encoding="utf-8")
+    ok = {"status": "ok", "message": ""}
+    reviews = [{"rule": "R03", "page": "deck", **ok}] + [
+        {"rule": "R05", "page": nn, "frag": choices.page_frag(cands[nn]), **ok} for nn in ("02", "03", "04")
+    ]
+    rulebook.write_reviews(work, reviews)
+    return work
+
+
+def _snapshot(work: Path) -> dict[str, bytes]:
+    return {
+        str(f.relative_to(work)): f.read_bytes()
+        for f in sorted(work.rglob("*"))
+        if f.is_file() and ".undo" not in f.parts
+    }
+
+
+def test_並べ替え_すべての場所が同じ番号になる(full):
+    before = script_lint.lint(SCRIPT, DESIGN)
+    out = reslide.apply(full, MOVE)
+    assert out["renamed"] == [{"from": "02", "to": "03"}, {"from": "03", "to": "02"}]
+    md = (full / "script.md").read_text(encoding="utf-8")
+    assert "## S02 原因" in md
+    assert "## S03 現状" in md
+    design = (full / "design.md").read_text(encoding="utf-8")
+    assert "| S02 | 原因 | K1 |" in design
+    assert "### S02\n- 接続語: なぜなら" in design
+    assert "- 求める決定: S04 で" in design  # 04 は動かない
+    assert sorted(p.name for p in (full / "slides").iterdir())[:4] == [
+        "01-R1.html",
+        "01-R2.html",
+        "02-R1.html",
+        "02-R2.html",
+    ]
+    assert "ページ03" in (full / "slides" / "02-R1.html").read_text(encoding="utf-8")  # 前の 03 の中身が 02 に
+    assert "ページ02" in (full / "slides" / "03-R1.html").read_text(encoding="utf-8")
+    assert {r["page"] for r in rulebook.read_reviews(full)} == {"02", "03", "04"}  # deck は消える
+    candidates.collect(full)  # 番号が連続している
+    assert len(script_lint.lint(md, design)) == len(before)  # 新しい誤りが出ない
+
+
+def test_削除_節と行と断片と選択と判定が消え番号が詰まる(full):
+    out = reslide.apply(full, OPS)
+    assert out["deleted"] == ["03"]
+    assert not (full / "slides" / "05-R1.html").exists()
+    assert not (full / "choices" / "05.json").exists()
+    md = (full / "script.md").read_text(encoding="utf-8")
+    assert "原因" not in md
+    assert md.count("\n## S") == 4
+    assert "原因" not in (full / "design.md").read_text(encoding="utf-8")
+    assert {r["page"] for r in rulebook.read_reviews(full)} == {"02", "03"}  # 前の 02・04（03 は削除、deck は消える）
+    assert any("S03" in w and "詳しくは" in w for w in out["warnings"])  # 書き換えなかった S03 の表記が warnings に出る
+    candidates.collect(full)
+
+
+def test_承認は引き継がれ_絵のあるページも指紋が今の断片と一致する(full):
+    out = reslide.apply(full, MOVE)
+    cands = candidates.collect(full)
+    for nn in ("02", "03"):  # 03（絵あり）と 02 の入れ替え
+        assert choices.frag_of(full, nn) == choices.fragment_hash(cands[nn]["R1"])
+    assert sorted(out["approvals_kept"]) == ["01", "02", "03", "04", "05"]
+    assert out["approvals_dropped"] == []
+    assert "s02r1-" in cands["02"]["R1"]  # 絵の id の接頭辞は新しい番号（絵のあるページは前の 03 → 02）
+
+
+def test_動かす前に承認が今の断片と合っていなかったページは承認が外れたまま(full):
+    stale = full / "slides" / "03-R1.html"
+    stale.write_text(stale.read_text(encoding="utf-8") + "<!-- 承認のあとで直した -->", encoding="utf-8")
+    out = reslide.apply(full, MOVE)
+    cands = candidates.collect(full)
+    assert out["approvals_dropped"] == ["02"]  # 前の 03 は、新しい番号 02
+    assert "02" not in out["approvals_kept"]
+    assert choices.frag_of(full, "02") != choices.fragment_hash(
+        cands["02"]["R1"]
+    )  # 一致しないまま（承認は有効にならない）
+
+
+def test_deck_の判定は消え_ページ単位の判定は有効なまま(full):
+    reslide.apply(full, MOVE)
+    reviews = rulebook.read_reviews(full)
+    assert [r for r in reviews if r["page"] == "deck"] == []
+    cands = candidates.collect(full)
+    for r in reviews:
+        assert r["frag"] == choices.page_frag(cands[r["page"]])  # 絵のあるページを含め、今の断片と一致する
+
+
+def test_途中で失敗したら元どおりに戻る(full, monkeypatch):
+    before = _snapshot(full)
+
+    def boom(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rulebook, "write_reviews", boom)
+    with pytest.raises(OSError, match="disk full"):
+        reslide.apply(full, OPS)
+    assert _snapshot(full) == before
+    assert not list(full.rglob("*.new"))
+    assert not list(full.rglob("*.reslide"))
+    assert not (full / ".undo").exists() or not list((full / ".undo").iterdir())  # 自分で取ったバックアップは片付ける
+
+
+def test_バックアップが残り_clean_では消えない(full):
+    out = reslide.apply(full, OPS)
+    undo = Path(out["undo"])
+    assert undo.parent == full / ".undo"
+    assert (undo / "script.md").read_text(encoding="utf-8") == SCRIPT
+    assert (undo / "slides" / "03-R1.html").is_file()
+    assert (undo / "choices" / "03.json").is_file()
+    assert (undo / "rule-review.json").is_file()
+    assert lifecycle.DERIVED_FILES  # clean が消す一覧に .undo は入っていない
+    assert ".undo" not in " ".join(lifecycle.DERIVED_FILES)
+
+
+def test_検査に通らない_ops_は何も書かずバックアップも作らない(full):
+    before = _snapshot(full)
+    with pytest.raises(ValueError, match="表紙"):
+        reslide.apply(full, {"order": ["02", "01", "03", "04", "05"], "delete": []})
+    assert _snapshot(full) == before
+    assert not (full / ".undo").exists()
+
+
+def test_predecessor_changed_は直前のページが変わったページ(full):
+    out = reslide.apply(full, OPS)
+    # 新しい並び: 01, 04(→02), 02(→03), 05(→04)。直前のページが変わるのは 02・03・04
+    assert sorted(out["predecessor_changed"]) == ["02", "03", "04"]
