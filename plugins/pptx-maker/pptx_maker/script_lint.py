@@ -260,7 +260,7 @@ _CRITERIA_ITEM = re.compile(r"^[ \t]+[-*][ \t]+(K\d+)[ \t]*(?:[\[［](理解|承
 _DECISION_LINE = re.compile(
     r"^[ \t]*(?:[-*][ \t]+)?\*{0,2}求める決定\*{0,2}[ \t]*[:：]\*{0,2}[ \t]*(.*)$", re.MULTILINE
 )
-# 絵/<種類> に書ける名前。追加 5 本（proportion-bar 以降）の見本ファイルは、あとの段階で足す
+# 絵/<種類> に書ける名前（見本ファイル 9 本と「自由」）
 PICTURE_KINDS = (
     "traffic-flow",
     "network",

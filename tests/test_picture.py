@@ -298,12 +298,16 @@ def test_parts_svgは正しいXMLで必要なidを持ち色はクラスだけで
     assert re.findall(r'(?:fill|stroke)="(?!none)[^"]*"', text) == []  # 色はクラスだけ
 
 
-def test_見本のsymbolは部品ライブラリと一致する(pkg, sample):
+@pytest.mark.parametrize("name", SAMPLE_NAMES)
+def test_見本のsymbolとmarkerは部品ライブラリと一致する(pkg, pictures, name):
+    sample = (pictures / f"{name}.html").read_text(encoding="utf-8")
     parts = (pkg / "assets" / "pictures" / "parts.svg").read_text(encoding="utf-8")
-    sids = re.findall(r'<symbol id="([^"]+)"', sample)
-    assert sids, "見本に symbol がありません"
-    for sid in sids:
-        assert f'<symbol id="{sid}"' in parts
-        a = re.search(rf'<symbol id="{sid}".*?</symbol>', sample, re.S).group(0)
-        b = re.search(rf'<symbol id="{sid}".*?</symbol>', parts, re.S).group(0)
+    found = [("symbol", i) for i in re.findall(r'<symbol id="([^"]+)"', sample)]
+    found += [("marker", i) for i in re.findall(r'<marker id="([^"]+)"', sample)]
+    if not found:
+        pytest.skip("部品を使わない見本")
+    for tag, sid in found:
+        assert f'<{tag} id="{sid}"' in parts
+        a = re.search(rf'<{tag} id="{sid}".*?</{tag}>', sample, re.S).group(0)
+        b = re.search(rf'<{tag} id="{sid}".*?</{tag}>', parts, re.S).group(0)
         assert re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b), sid

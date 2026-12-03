@@ -734,3 +734,12 @@ def test_picture_craft_に図の設計の節がある(heading):
 
 def test_picture_craft_に素材に構造があるときの一言提案が残っていない():
     assert "一言提案" not in read(PKG / "references" / "picture-craft.md")
+
+
+@pytest.mark.parametrize(
+    "name", ["proportion-bar", "impact-timeline", "layers-bandwidth", "path-overlay", "payback-curve"]
+)
+def test_9_種の作法の表に新しい見本の行がある(name):
+    text = read(PKG / "references" / "picture-craft.md")
+    section = text.split("## 9 種の作法", 1)[1].split("\n## ", 1)[0]
+    assert f"（`{name}`）" in section
