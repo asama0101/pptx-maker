@@ -1,4 +1,4 @@
-状態: 進行中
+状態: 完了
 
 # スライドの並べ替え・削除（段階 2: `slides-apply` と `choices-import` の `slides`）実装計画
 

@@ -106,7 +106,9 @@ create の 6 章の 3 と edit の 8 章で、`build`（edit は `build-overwrit
 
 `color`（配色を変えたとき）と `outdir`（保存先を変えたとき。絶対パスの文字列）は、変えたときだけ付く。どちらも `base`・`check`・`pages` には含まれない。
 
-`base` はページを作ったときの `choices/` の指紋（`choices.stamp`）、`check` は `pages` の JSON の検査値（`choices.checksum`）。何も操作していない 2 案以上のページは `pages` に入らない。1 案のページは選択済みとして入る。
+`slides`（スライドの並べ替え・削除をしたとき。`{"order": ["01", "03", …], "delete": ["05", …]}`。`order` は残す並び、`delete` は削除する番号で、どちらも今の番号。2 つで今のスライドの全部になる）は、あるときだけ付く（画面の操作は次の段階で足す）。`choices-import` は、選択・編集を今の番号で取り込んだあとに、`slides-apply` と同じ書き換えを行い、途中で失敗したら取り込みも含めて元に戻す。
+
+`base` はページを作ったときの `choices/` の指紋（`choices.stamp`）、`check` は `pages` の JSON の検査値（`choices.checksum`。`slides` があるときは `{"pages": …, "slides": …}` の検査値）。何も操作していない 2 案以上のページは `pages` に入らない。1 案のページは選択済みとして入る。
 
 ## 取り込み（`choices-import`）
 
