@@ -392,7 +392,12 @@ def cmd_review_page(args) -> int:
         page = review_page.build(work, measure=not args.no_measure, notes=notes)
         script = work / "script.md"
         exempt = script_lint.exempt_ids(paths.read_text(script)) if script.is_file() else set()
-        warnings = candidates.main_visual_warnings(candidates.collect(work), exempt)
+        cands = candidates.collect(work)
+        warnings = candidates.main_visual_warnings(cands, exempt)
+        if script.is_file():
+            slides = script_lint.parse(paths.read_text(script))
+            figs = {s["id"][1:]: str(s["fields"].get("図表") or "") for s in slides}
+            warnings += candidates.picture_share_warnings(cands, figs)
         print(json.dumps({"path": str(page), "warnings": warnings + notes}, ensure_ascii=False))
         if not args.no_open:
             with contextlib.suppress(Exception):  # 開けない環境（CI など）でも review-page は成功にする

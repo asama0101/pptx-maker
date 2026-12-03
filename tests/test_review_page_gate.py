@@ -116,3 +116,19 @@ def test_ゲートのルールを無効にすると外れない(tmp_path, monkey
         _pick(pg, "02")
         pg.click("#rv-bulk")
         assert _state(pg, "02") == "承認済み"
+
+
+def test_review_page_は絵のページで絵が主役の案が足りないと警告する(tmp_path, capsys):
+    from pptx_maker import cli
+
+    work = _work(tmp_path)
+    write_slide(work / "slides", "01", COVER)
+    write_slide(work / "slides", "03", CLOSING)
+    gate_ok(work)  # 02 の案には、絵を足す
+    md = (work / "script.md").read_text(encoding="utf-8").replace("- 図表: 表 — 比較", "- 図表: 絵/自由 — 経路")
+    (work / "script.md").write_text(md, encoding="utf-8")
+    write_slide(work / "slides", "02", '<div class="pp-text">文字だけ</div>', '<div class="pp-text">文字だけ</div>')
+    capsys.readouterr()
+    assert cli.main(["review-page", str(work), "--no-open", "--no-measure"]) == 0
+    warnings = json.loads(capsys.readouterr().out)["warnings"]
+    assert "02: 図表が絵/ のページですが、絵が主役の案が 0 / 2 案です（半数以上＝1 案以上を絵にする）" in warnings
