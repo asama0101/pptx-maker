@@ -21,6 +21,4 @@
 | adr/0006-finalize-gates-on-selected-variant-ng.md | 選ばれた案の R17・R35・R36・R37 の NG で `finalize` を止める（一括承認からは外す） |
 
 ## 実装計画（どの順で作るか）
-| 文書 | 内容 |
-|---|---|
-| plans/slide-reorder-delete-1-no-move.md | スライドの並べ替え・削除 段階 1: 部品の移動の廃止と、文言編集が戻る不具合の修正 |
+進行中の計画はない（完了した計画は `plans/archive/`）。
