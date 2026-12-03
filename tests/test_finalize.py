@@ -450,7 +450,7 @@ def test_判定の削除が失敗したら承認は書かれず_貼り直せる(
     _seed_review(work)
     before = _read(work, "01")
     f = _paste_one(work, capsys, pick="R2")  # 指紋が変わる
-    monkeypatch.setattr(rulebook, "_write_reviews", lambda *a: (_ for _ in ()).throw(OSError("ロック")))
+    monkeypatch.setattr(rulebook, "write_reviews", lambda *a: (_ for _ in ()).throw(OSError("ロック")))
     assert cli.main(["choices-import", str(work), "--file", f]) == 2
     assert _read(work, "01") == before
     monkeypatch.undo()

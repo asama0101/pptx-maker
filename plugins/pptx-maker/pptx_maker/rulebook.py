@@ -315,7 +315,7 @@ def read_reviews(work) -> list[dict]:
     return reviews
 
 
-def _write_reviews(work, reviews: list[dict]) -> None:
+def write_reviews(work, reviews: list[dict]) -> None:
     paths.write_json(Path(work) / REVIEW_FILE, {"reviews": reviews})
 
 
@@ -362,7 +362,7 @@ def import_reviews(work, data, home=None) -> int:
         if it["page"] != "deck":
             rec["frag"] = choices.page_frag(cands[it["page"]])
         merged[(it["rule"], it["page"])] = rec
-    _write_reviews(work, list(merged.values()))
+    write_reviews(work, list(merged.values()))
     return len(items)
 
 
@@ -370,5 +370,5 @@ def clear_reviews(work, rule: str | None = None, page: str | None = None) -> int
     reviews = read_reviews(work)
     keep = [r for r in reviews if not ((rule is None or r["rule"] == rule) and (page is None or r["page"] == page))]
     if len(keep) != len(reviews) or (Path(work) / REVIEW_FILE).is_file():
-        _write_reviews(work, keep)
+        write_reviews(work, keep)
     return len(reviews) - len(keep)

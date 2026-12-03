@@ -4,6 +4,7 @@ import functools
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -413,17 +414,21 @@ def cmd_review_page(args) -> int:
 
 
 def cmd_choices_import(args) -> int:
-    from . import candidates, choices, design_colors, rulebook
+    from . import candidates, choices, design_colors, reslide, rulebook
 
     work = paths.resolve_work(args.workdir)
     if code := _no_cfg(work):
         return code
+    undo = None
     try:
         cands = candidates.collect(work)
         valid = {nn: sorted(c) for nn, c in cands.items()}
         text = paths.read_text(args.file)
         color = choices.color_of(text)  # 不正な色は、選択を書く前に断る
         outdir = choices.outdir_of(text)  # 使えない保存先も、選択を書く前に断る
+        slides = choices.slides_of(text)
+        if slides is not None:
+            reslide.plan(work, slides)  # 並べ替え・削除の検査も、選択を書く前に済ませる
 
         # 配色と保存先を、選択より先に書く。失敗しても選択は残らず、同じ JSON を貼り直せる（選択が先だと指紋が変わる）
         def before_write() -> None:
@@ -434,6 +439,8 @@ def cmd_choices_import(args) -> int:
 
         rulebook.read_reviews(work)  # 判定の記録が壊れていれば、選択を書き換える前に止める
         before = choices.read_state(work)
+        if slides is not None:
+            undo = reslide.backup(work)  # 取り込みと並べ替えを 1 つのバックアップで戻せるようにする
 
         def clear_stale(parsed: dict[str, dict]) -> None:
             # 承認し直しで、承認した断片の指紋が前回（旧形式の None を含む）と変わったページは、AI 判定が古い。
@@ -459,13 +466,26 @@ def cmd_choices_import(args) -> int:
             # 文言を直すと断片と script.md が食い違う。全体（deck）の AI 判定は断片の指紋が付かないので、ここで消す
             on_text_edit=lambda: rulebook.clear_reviews(work, page="deck"),
         )
+        # 選択・編集は古い番号で取り込んだ。続けて番号を書き換える（失敗したら、取り込みも含めて元に戻す）
+        reslided = reslide.apply(work, slides, undo=undo) if slides is not None else None
+        if reslided is not None:  # import_text の結果は古い番号。新しい番号に付け替える（削除したページの分は除く）
+            new = {r["from"]: r["to"] for r in reslided["renamed"]}
+            gone = set(reslided["deleted"])
+            commented = [{**c, "slide": new.get(c["slide"], c["slide"])} for c in commented if c["slide"] not in gone]
+            edited = [{**e, "slide": new.get(e["slide"], e["slide"])} for e in edited if e["slide"] not in gone]
     except (OSError, ValueError) as e:
+        if undo is not None:
+            reslide.restore(work, undo)
+            shutil.rmtree(undo, ignore_errors=True)
+            with contextlib.suppress(OSError):
+                (work / reslide.UNDO).rmdir()
         print(f"エラー: {e}", file=sys.stderr)
         return 2
     print(
         json.dumps(
             {
                 "comments": commented,
+                **({"slides": reslided} if reslided else {}),
                 **({"color": color} if color else {}),
                 **({"outdir": outdir} if outdir else {}),
                 **({"edited": edited} if edited else {}),
@@ -473,6 +493,21 @@ def cmd_choices_import(args) -> int:
             ensure_ascii=False,
         )
     )
+    return 0
+
+
+def cmd_slides_apply(args) -> int:
+    from . import reslide
+
+    work = paths.resolve_work(args.workdir)
+    if code := _no_cfg(work):
+        return code
+    try:
+        out = reslide.apply(work, json.loads(paths.read_text(args.file)))
+    except (OSError, ValueError) as e:  # JSON の誤りも ValueError
+        print(f"エラー: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(out, ensure_ascii=False))
     return 0
 
 
@@ -703,6 +738,13 @@ def main(argv: list[str]) -> int:
     p.add_argument("workdir")
     p.add_argument("--file", required=True, help="コピーした JSON を貼ったテキストファイル")
     p.set_defaults(fn=cmd_choices_import)
+    p = sub.add_parser(
+        "slides-apply",
+        help="スライドの並べ替え・削除を、原稿・設計図・断片・選択・AI 判定の番号へ書き換える（バックアップつき）",
+    )
+    p.add_argument("workdir")
+    p.add_argument("--file", required=True, help='{"order": ["01", …], "delete": ["03", …]} の JSON ファイル')
+    p.set_defaults(fn=cmd_slides_apply)
     p = sub.add_parser(
         "choices-resolve",
         help="コメントに応えたページのコメントを消し、承認済みなら未承認に戻す（そのページの AI 判定の記録も消す）",
