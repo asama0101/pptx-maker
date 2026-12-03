@@ -1,5 +1,5 @@
 # ruff: noqa: S101  # pytest の assert
-"""案の選択ページの編集モードの操作: 選択・ドラッグ移動・リサイズ・矢印キー・文言編集・元に戻す。"""
+"""案の選択ページの編集モードの操作: 文言編集・元に戻す（部品の移動・リサイズは廃止）。"""
 
 import json
 
@@ -17,7 +17,6 @@ R2_FRAG = FRAG.replace("本文 A", "本文 A2")
 BIG = "#pg-01 .rvbig"
 TITLE = f"{BIG} .pp-text >> nth=0"  # data-chrome の題
 BODY = f"{BIG} .pp-text >> nth=1"  # left:96 top:140 width:500 height:100
-NESTED = f"{BIG} .pp-text >> nth=2"  # pp-shape の中の入れ子
 
 
 @pytest.fixture
@@ -59,10 +58,6 @@ def _edit_on(pg):
     pg.click("#pg-01 [data-act='edit']")
 
 
-def _scale(pg):
-    return pg.evaluate("document.querySelector('#pg-01 .rvbig .rvf').clientWidth / 1280")
-
-
 def _center(pg, sel):
     pg.locator(sel).scroll_into_view_if_needed()
     b = pg.locator(sel).bounding_box()
@@ -88,59 +83,54 @@ def test_編集ボタンで編集モードに入り出る(page):
     assert page.errors == []
 
 
-def test_ドラッグで移動し_scale_で割った_px_になる(page):
+def _retype(pg, sel, text):
+    pg.locator(sel).dblclick()
+    pg.keyboard.press("Control+a")
+    pg.keyboard.type(text)
+    pg.click("#pg-01 .rvta")  # フォーカスを外す
+
+
+def test_部品を押しても選択の印もハンドルも出ない(page):
     _edit_on(page)
-    s = _scale(page)
+    x, y = _center(page, BODY)
+    page.mouse.click(x, y)
+    n = page.evaluate(
+        "document.querySelector('#pg-01 .rvbig .rvh').shadowRoot"
+        ".querySelectorAll('.rv-sel, .rv-box, .rv-handle').length"
+    )
+    assert n == 0
+
+
+def test_ドラッグも矢印キーも位置を変えない(page):
+    _edit_on(page)
     x, y = _center(page, BODY)
     _drag(page, x, y, 40, -30)
-    items = _items(page)
-    assert items == {"1": {"left": 96 + round(40 / s), "top": 140 + round(-30 / s)}}
-    assert page.locator(BODY).evaluate("e => e.style.left") == f"{96 + round(40 / s)}px"
-    assert "PPTX に反映するには、Claude に渡して、再承認してください" in page.text_content("#pg-01 .rv-edit-note")
-    assert page.errors == []
-
-
-def test_編集モードでないときはドラッグしても動かない(page):
-    x, y = _center(page, BODY)
-    _drag(page, x, y, 40, 40)
-    assert _items(page) == {}
-
-
-def test_矢印キーで動く(page):
-    _edit_on(page)
-    x, y = _center(page, BODY)
     page.mouse.click(x, y)
-    assert "rv-sel" in page.locator(BODY).get_attribute("class")
     page.keyboard.press("ArrowRight")
     page.keyboard.press("Shift+ArrowDown")
-    assert _items(page) == {"1": {"left": 97, "top": 150}}
+    assert _items(page) == {}
+    assert page.locator(BODY).evaluate("e => e.style.left") == "96px"
     assert page.errors == []
 
 
-def test_ハンドルでリサイズする(page):
+@pytest.mark.parametrize("sel", [BODY, TITLE], ids=["本文", "題"])
+def test_少しずれたダブルクリックでも文言が直り位置は変わらない(page, sel):
     _edit_on(page)
-    s = _scale(page)
-    x, y = _center(page, BODY)
-    page.mouse.click(x, y)
-    hx, hy = _center(page, f"{BIG} .rv-handle")
-    assert page.get_attribute(f"{BIG} .rv-handle", "data-h") == "se"
-    _drag(page, hx, hy, 30, 20)
-    assert _items(page) == {"1": {"width": 500 + round(30 / s), "height": 100 + round(20 / s)}}
-    hx, hy = _center(page, f"{BIG} .rv-handle")
-    _drag(page, hx, hy, -2000, -2000)  # 左上へ大きく引いても 0 で止まる
-    assert _items(page) == {"1": {"width": 0, "height": 0}}
-    assert page.errors == []
-
-
-def test_題と入れ子と_left_top_のない部品は動かせない(page):
-    _edit_on(page)
-    for sel in (TITLE, NESTED, f"{BIG} .pp-text >> nth=3"):  # 題・入れ子・data-ph（left/top なし）
-        x, y = _center(page, sel)
-        _drag(page, x, y, 40, 40)
-        page.keyboard.press("ArrowRight")
-        page.keyboard.press("Shift+ArrowDown")
-        assert page.locator(f"{BIG} .rv-handle").count() == 0
-    assert "edits" not in _share(page)["pages"].get("01", {})
+    x, y = _center(page, sel)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 1, y + 1)  # マウスが 1px ずれる（以前は移動のドラッグとして扱われ、作り直しで編集が消えた）
+    page.mouse.up()
+    page.locator(sel).dblclick(position={"x": 5, "y": 5})
+    page.keyboard.press("Control+Home")
+    page.keyboard.type("直し")
+    page.click("#pg-01 .rvta")
+    items = _items(page)
+    assert len(items) == 1
+    (item,) = items.values()
+    assert list(item) == ["text"]  # left・top などの位置は入らない
+    assert item["text"][0].startswith("直し")
+    assert page.locator(sel).first.text_content().startswith("直し")
     assert page.errors == []
 
 
@@ -155,25 +145,67 @@ def test_ダブルクリックで文言を直し確定する(page):
     assert page.errors == []
 
 
-def test_構造が変わる編集は取り消す(page):
+def test_構造が変わる編集は取り消し_理由を目立たせる(page):
     _edit_on(page)
     page.locator(BODY).dblclick()
-    page.keyboard.press("Enter")
+    page.keyboard.press("Control+a")  # 2 行の本文を全部置き換えると、改行（構造）が変わる
+    page.keyboard.type("x")
     page.click("#pg-01 .rvta")
     assert _items(page) == {}
     assert page.locator(BODY).inner_html() == "本文 A2<br>本文 B"
-    assert "Claude に依頼してください" in page.text_content("#pg-01 .rv-edit-note")
+    note = page.locator("#pg-01 .rv-edit-note")
+    assert "取り消しました" in note.text_content()
+    assert "Claude に依頼してください" in note.text_content()
+    assert "rv-flash" in note.get_attribute("class")
     assert page.errors == []
+
+
+def test_Enterは改行にせず確定する(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.keyboard.press("Control+End")
+    page.keyboard.type("足し")
+    page.keyboard.press("Enter")
+    assert page.locator(TITLE).get_attribute("contenteditable") is None  # 確定して編集が終わる
+    assert _items(page) == {"0": {"text": ["題足し"]}}
+    assert page.locator(TITLE).inner_html() == "題足し"  # 改行も <br> も入らない
+    assert "取り消しました" not in page.text_content("#pg-01 .rv-edit-note")
+    assert page.errors == []
+
+
+def test_全部消して確定すると元の文言に戻り理由が出る(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.keyboard.press("Control+a")
+    page.keyboard.press("Delete")
+    page.click("#pg-01 .rvta")
+    assert _items(page) == {}
+    assert page.locator(TITLE).text_content() == "題"
+    note = page.locator("#pg-01 .rv-edit-note")
+    assert "取り消しました" in note.text_content()
+    assert "空" in note.text_content()
+    assert "rv-flash" in note.get_attribute("class")
+    for _ in range(40):  # CSP で eval が使えないので、wait_for_function ではなく待って確かめる
+        if "rv-flash" not in note.get_attribute("class"):
+            break
+        page.wait_for_timeout(250)
+    assert "rv-flash" not in note.get_attribute("class")  # 数秒で通常の表示に戻る
+    assert page.errors == []
+
+
+def test_ページの上に保存先の注意書きが出る(page):
+    note = page.locator(".rv-local-note")
+    assert note.count() == 1
+    assert "開いたブラウザにだけ" in note.text_content()
 
 
 def test_元に戻すと編集が消える(page):
     _edit_on(page)
-    x, y = _center(page, BODY)
-    _drag(page, x, y, 40, 40)
+    _retype(page, TITLE, "新しい題")
     assert _items(page) != {}
     page.click("#pg-01 .rv-edit-reset")
     assert _items(page) == {}
-    assert page.locator(BODY).evaluate("e => e.style.left") == "96px"
+    assert page.locator(TITLE).text_content() == "題"
     assert page.errors == []
 
 
@@ -181,6 +213,18 @@ def test_編集で承認が外れる(page):
     page.click("#pg-01 [data-act='approve']")
     assert page.text_content("#nav a[href='#pg-01'] em") == "承認済み"
     _edit_on(page)
-    x, y = _center(page, BODY)
-    _drag(page, x, y, 40, 40)
+    _retype(page, TITLE, "新しい題")
     assert page.text_content("#nav a[href='#pg-01'] em") != "承認済み"
+
+
+def test_変換中のEnterでは確定しない(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.locator(TITLE).evaluate(
+        "e => e.dispatchEvent(new KeyboardEvent('keydown',"
+        " {key: 'Enter', isComposing: true, bubbles: true, cancelable: true}))"
+    )
+    assert (
+        page.locator(TITLE).get_attribute("contenteditable") == "plaintext-only"
+    )  # 変換の確定の Enter は、編集を終えない
+    assert page.errors == []

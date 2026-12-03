@@ -1,14 +1,12 @@
 """断片（`slides/NN-Rk.html`）の `pp-*` 要素を、文書順の番号で指して書き換える。
 
 番号は、クラスに `pp-text|pp-shape|pp-line|pp-image|pp-table|pp-chart|pp-picture` を持つ要素を、開始タグの順に
-0 から振る。直せるのは、文言（`pp-text` の自分のテキストノード）と、位置・大きさ（`style` の
-`left|top|width|height`）だけ。
+0 から振る。直せるのは、文言（`pp-text` の自分のテキストノード）だけ（位置・大きさの編集は廃止）。
 書き換えた箇所以外は 1 文字も変えない（改行コード・BOM もそのまま）。文字列だけを受け取り、ファイル I/O はしない。
 
-`items` は `{番号: {"text": [文字列, …], "left"|"top"|"width"|"height": 整数}}`（項目は任意）。"""
+`items` は `{番号: {"text": [文字列, …]}}`。"""
 
 import html
-import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
@@ -17,8 +15,7 @@ _VOID = frozenset(
     ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr")
 )
 _GEOMETRY = ("left", "top", "width", "height")
-_ATTR = re.compile(r"""\s([^\s"'>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]*))?""")
-_DECL = re.compile(r"([^;:]+):([^;]*)")
+_GONE = "位置・大きさの編集は廃止しました。文言だけを渡してください"
 
 
 @dataclass(frozen=True)
@@ -27,9 +24,7 @@ class Part:
     kind: str
     nested: bool
     fixed: bool
-    style: dict[str, str]
     texts: tuple[tuple[int, int], ...]
-    style_value: tuple[int, int] | None
 
 
 class _Scanner(HTMLParser):
@@ -54,28 +49,16 @@ class _Scanner(HTMLParser):
         return None
 
     def _open(self, tag: str, attrs: list, selfclosing: bool) -> None:
-        start = self._pos()
-        raw = self.get_starttag_text() or ""
         names = dict(attrs)
         kinds = [c[3:] for c in (names.get("class") or "").split() if c[3:] in _KINDS and c.startswith("pp-")]
         idx = None
         if kinds:
             idx = len(self.recs)
-            style_value = None
-            style = ""
-            for m in _ATTR.finditer(raw, len(tag) + 1):
-                if m.group(1).lower() == "style" and m.group(2):
-                    v = m.group(2)
-                    q = v[0] in "\"'"
-                    style_value = (start + m.start(2) + q, start + m.end(2) - q)
-                    style = raw[m.start(2) + q : m.end(2) - q]
             self.recs.append(
                 {
                     "kind": kinds[0],
                     "nested": self._owner() is not None,
                     "fixed": "data-chrome" in names or "data-ph" in names,
-                    "style": style,
-                    "style_value": style_value,
                     "pieces": [],
                 }
             )
@@ -122,10 +105,6 @@ class _Scanner(HTMLParser):
         self._ref("&#", name)
 
 
-def _style_dict(style: str) -> dict[str, str]:
-    return {m.group(1).strip().lower(): m.group(2).strip() for m in _DECL.finditer(style)}
-
-
 def parts(html: str) -> list[Part]:
     sc = _Scanner(html)
     sc.feed(html)
@@ -136,9 +115,7 @@ def parts(html: str) -> list[Part]:
             kind=r["kind"],
             nested=r["nested"],
             fixed=r["fixed"],
-            style=_style_dict(r["style"]),
             texts=tuple((s, e) for s, e in r["pieces"] if html[s:e].strip()),
-            style_value=r["style_value"],
         )
         for i, r in enumerate(sc.recs)
     ]
@@ -152,6 +129,7 @@ def _check(p: Part, item) -> list[str]:
     if not isinstance(item, dict):
         return ["値は辞書にしてください"]
     errs = []
+    gone = False
     for key, v in item.items():
         if key == "text":
             if p.kind != "text":
@@ -161,16 +139,11 @@ def _check(p: Part, item) -> list[str]:
             elif not all(isinstance(s, str) for s in v):
                 errs.append("text の要素は文字列にしてください")
         elif key in _GEOMETRY:
-            if p.fixed or p.nested:
-                errs.append(f"{key} は固定部分・入れ子の要素では直せません")
-            elif key not in p.style:
-                errs.append(f"{key} が style に書かれていません")
-            elif not _is_int(v):
-                errs.append(f"{key} は整数にしてください")
-            elif key in ("width", "height") and v < 0:
-                errs.append(f"{key} は 0 以上にしてください")
+            gone = True
         else:
             errs.append(f"{key} は直せない項目です")
+    if gone:
+        errs.append(_GONE)
     return errs
 
 
@@ -199,16 +172,6 @@ def apply(html: str, items: dict[int, dict]) -> str:
                 lead = raw[: len(raw) - len(raw.lstrip())]
                 trail = raw[len(raw.rstrip()) :]
                 edits.append((s, e, lead + _esc(new) + trail))
-        geo = {k: v for k, v in item.items() if k in _GEOMETRY}
-        if geo:
-            vs, ve = p.style_value
-            style = html[vs:ve]
-            for k, v in geo.items():
-                last = [m for m in _DECL.finditer(style) if m.group(1).strip().lower() == k][-1]
-                val = last.group(2)
-                a = last.start(2) + len(val) - len(val.lstrip())
-                b = last.start(2) + len(val.rstrip())
-                edits.append((vs + a, vs + b, f"{v}px"))
     out = html
     for s, e, new in sorted(edits, reverse=True):
         out = out[:s] + new + out[e:]

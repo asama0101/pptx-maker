@@ -21,7 +21,7 @@ SCRIPT = (
 OLD_TEXT = "切替は平日22時から翌5時に行い、営業時間内の作業は原則として行わない。1拠点あたりの停止は最大30分とする"
 NEW_TEXT = "切替は平日22時から翌5時に行う。停止は最大30分"
 BODY = 4  # text.html の pp-* を文書順に数えた、1 つ目の本文（OLD_TEXT）の番号
-PATCH = {"left": 100, "width": 700, "text": [NEW_TEXT]}
+PATCH = {"text": [NEW_TEXT]}
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def _paste(work, data, tmp_path):
     return cli.main(["choices-import", str(work), "--file", str(f)])
 
 
-def test_編集した位置と文言が_PPTX_に出る(env, run, tmp_path):
+def test_編集した文言が_PPTX_に出る(env, run, tmp_path):
     base, work, home = env
     # 全ページ承認・AI 判定済みの状態から始める
     write_choices(work, {"01": "R1", "02": "R1"}, work)
@@ -127,7 +127,6 @@ def test_編集した位置と文言が_PPTX_に出る(env, run, tmp_path):
     slide = Presentation(str(base.parent.parent / "demo.pptx")).slides[1]
     hit = [s for s in slide.shapes if s.has_text_frame and s.text_frame.text == NEW_TEXT]
     assert len(hit) == 1
-    assert abs(hit[0].left - round(100 * 9525)) <= 9525
     assert not [s for s in slide.shapes if s.has_text_frame and s.text_frame.text == OLD_TEXT]
 
 
@@ -141,5 +140,4 @@ def test_案を選ばないまま編集して貼り付けても_pick_は_null_�
     assert (saved["pick"], saved["status"]) == (None, "saved")
     frag = (work / "slides" / "02-R1.html").read_text(encoding="utf-8")
     assert NEW_TEXT in frag
-    assert "left:100px" in frag
     assert OLD_TEXT in (work / "slides" / "02-R2.html").read_text(encoding="utf-8")
