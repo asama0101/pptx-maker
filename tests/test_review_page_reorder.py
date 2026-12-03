@@ -205,3 +205,38 @@ def test_並びの下書きは_localStorage_に残り_壊れたものは捨て�
         page.wait_for_function("document.querySelectorAll('.rvh').length === 15")
         assert rows(page) == ["01", "02", "03", "04", "05"]
     assert page.errors == []
+
+
+# ---- 一括承認の抑止と、帯・タブの注意 ----
+
+
+def test_並びが変わると一括承認が押せず帯に注意が出る(page):
+    assert not page.is_disabled("#rv-bulk")
+    assert not page.is_visible("#rv-sl-note")
+    set_slides(page, ["01", "03", "02", "04", "05"])
+    assert page.is_disabled("#rv-bulk")
+    assert "並びの変更あり" in page.text_content("#rv-sl-note")
+    assert page.is_visible("#rv-sl-note")
+    set_slides(page, ["01", "02", "03", "04", "05"])
+    assert not page.is_disabled("#rv-bulk")
+    assert not page.is_visible("#rv-sl-note")
+
+
+def test_並びが変わっても個別の承認は動く(page):
+    set_slides(page, ["01", "03", "02", "04", "05"])
+    page.click("#pg-02 .rvthumb[data-k='R1']")
+    page.click("#pg-02 [data-act='approve']")
+    assert share(page)["pages"]["02"]["status"] == "approved"
+    assert "承認 1/5" in page.text_content("#ptxt")
+
+
+def test_タブに取り込むまで反映されない旨が出る(page):
+    for tab in ("rules", "vert", "reading"):
+        set_slides(page, ["01", "02", "03", "04", "05"])
+        page.click(f"#rv-tab-{tab}")
+        assert not page.is_visible("#rv-sl-tabnote")  # 変えていないときは出ない
+        set_slides(page, ["01", "03", "02", "04", "05"])
+        assert "取り込むまで" in page.text_content("#rv-sl-tabnote")
+        assert page.is_visible("#rv-sl-tabnote")
+        page.click("#rv-tab-pick")
+        assert not page.is_visible("#rv-sl-tabnote")  # 案の選択では、帯の注意だけ

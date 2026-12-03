@@ -165,6 +165,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
     <p class="rv-apnote" id="rv-approve-note">承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします</p>
     <p class="rv-apnote rv-local-note">このページは、開いたブラウザにだけ編集を保存します</p>
+    <p class="rvmsg rv-sl-note" id="rv-sl-note" hidden>並びの変更あり。Claude に渡して取り込んでから承認してください</p>
     <p class="rvmsg" id="st"></p>
     <p class="rvmsg" id="rv-bulk-msg" role="status"></p>
     <textarea class="rvout" id="out" readonly hidden></textarea>
@@ -188,6 +189,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     <p>終わったら「Claude に渡す」を押して、コピーされた内容をチャットに貼り付けてください。<b>貼り付けたあとは、Claude が作り直したページを開き直してください</b>（古いページから渡した内容は、受け取れません）。</p>
   </div>
   <div class="rvA" id="rv-pick"><nav id="nav"></nav><main id="pages"></main></div>
+  <p class="rv-apnote" id="rv-sl-tabnote" hidden>並べ替え・削除は、取り込むまで反映されません（この表示は今の並びです）</p>
   <div class="rv-panel" id="rv-rules" hidden></div>
   <div class="rv-panel" id="rv-vert" hidden></div>
   <div class="rv-panel" id="rv-reading" hidden></div>
@@ -499,7 +501,16 @@ function gateNote(nn) {  // 個別承認のカードの警告。NG は「直さ�
   if (pe.length) s += (s ? " " : "") + pe.map(function (x) { return x.rule; }).join("・") + " の AI 判定がまだです。承認のあとで判定を記録すれば finalize できます。";
   return s;
 }
+function syncSlideNote() {  // 並びの変更があるときの注意（帯・一括承認・タブ）
+  var c = slidesChanged();
+  $("rv-sl-note").hidden = !c;
+  $("rv-bulk").disabled = c;
+  $("rv-bulk").title = c ? "並びの変更を取り込んでから承認してください" : "案を選んであり、コメントがなく、編集がないページを、まとめて承認します";
+  $("rv-sl-tabnote").hidden = !c || (curTab || "pick") === "pick";
+}
+syncs.push(syncSlideNote);
 function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
+  if (slidesChanged()) return;  // 並びの変更中は承認しない（押せなくしてあるうえでの二重の防御）
   var done = [], why = {edits: [], comment: [], gate: [], nopick: []};
   order.forEach(function (nn) {
     var s = S[nn];
@@ -705,7 +716,10 @@ function prules(nn, ta) {
   return el;
 }
 var tabs = {pick: $("rv-pick"), rules: $("rv-rules"), vert: $("rv-vert"), reading: $("rv-reading")};
+var curTab = "pick";
 function goTab(name) {
+  curTab = name;
+  syncSlideNote();
   for (var t in tabs) { tabs[t].hidden = t !== name; $("rv-tab-" + t).setAttribute("aria-selected", String(t === name)); }
   $("rv-intro").hidden = name !== "pick";
   $("rv-color-panel").hidden = name !== "pick";
