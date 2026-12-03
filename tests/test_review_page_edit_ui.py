@@ -145,15 +145,58 @@ def test_ダブルクリックで文言を直し確定する(page):
     assert page.errors == []
 
 
-def test_構造が変わる編集は取り消す(page):
+def test_構造が変わる編集は取り消し_理由を目立たせる(page):
     _edit_on(page)
     page.locator(BODY).dblclick()
-    page.keyboard.press("Enter")
+    page.keyboard.press("Control+a")  # 2 行の本文を全部置き換えると、改行（構造）が変わる
+    page.keyboard.type("x")
     page.click("#pg-01 .rvta")
     assert _items(page) == {}
     assert page.locator(BODY).inner_html() == "本文 A2<br>本文 B"
-    assert "Claude に依頼してください" in page.text_content("#pg-01 .rv-edit-note")
+    note = page.locator("#pg-01 .rv-edit-note")
+    assert "取り消しました" in note.text_content()
+    assert "Claude に依頼してください" in note.text_content()
+    assert "rv-flash" in note.get_attribute("class")
     assert page.errors == []
+
+
+def test_Enterは改行にせず確定する(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.keyboard.press("Control+End")
+    page.keyboard.type("足し")
+    page.keyboard.press("Enter")
+    assert page.locator(TITLE).get_attribute("contenteditable") is None  # 確定して編集が終わる
+    assert _items(page) == {"0": {"text": ["題足し"]}}
+    assert page.locator(TITLE).inner_html() == "題足し"  # 改行も <br> も入らない
+    assert "取り消しました" not in page.text_content("#pg-01 .rv-edit-note")
+    assert page.errors == []
+
+
+def test_全部消して確定すると元の文言に戻り理由が出る(page):
+    _edit_on(page)
+    page.locator(TITLE).dblclick()
+    page.keyboard.press("Control+a")
+    page.keyboard.press("Delete")
+    page.click("#pg-01 .rvta")
+    assert _items(page) == {}
+    assert page.locator(TITLE).text_content() == "題"
+    note = page.locator("#pg-01 .rv-edit-note")
+    assert "取り消しました" in note.text_content()
+    assert "空" in note.text_content()
+    assert "rv-flash" in note.get_attribute("class")
+    for _ in range(40):  # CSP で eval が使えないので、wait_for_function ではなく待って確かめる
+        if "rv-flash" not in note.get_attribute("class"):
+            break
+        page.wait_for_timeout(250)
+    assert "rv-flash" not in note.get_attribute("class")  # 数秒で通常の表示に戻る
+    assert page.errors == []
+
+
+def test_ページの上に保存先の注意書きが出る(page):
+    note = page.locator(".rv-local-note")
+    assert note.count() == 1
+    assert "開いたブラウザにだけ" in note.text_content()
 
 
 def test_元に戻すと編集が消える(page):

@@ -97,6 +97,7 @@ tr.rv-attn-row { background:var(--rv-attn-bg); }
 .rvbtn[disabled] { opacity:.4; cursor:not-allowed; }
 .rvlnk { background:none; border:0; color:var(--rv-mut); text-decoration:underline; padding:4px; }
 .rvmsg, .rvnote { font-size:13px; color:var(--rv-mut); }
+.rv-flash { font-weight:700; color:var(--rv-attn); background:var(--rv-attn-bg); padding:4px 8px; border-radius:4px; }
 .rvta { width:100%; box-sizing:border-box; font:inherit; color:inherit; background:var(--rv-bg); border:1px solid var(--rv-line); border-radius:6px; padding:8px 10px; resize:vertical; }
 .rvtop .rvmsg { flex-basis:100%; margin:0; text-align:right; }
 .rvmsg:empty { display:none; }
@@ -153,6 +154,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     <h1>スライド案の選択</h1>
     <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
     <p class="rv-apnote" id="rv-approve-note">承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします</p>
+    <p class="rv-apnote rv-local-note">このページは、開いたブラウザにだけ編集を保存します</p>
     <p class="rvmsg" id="st"></p>
     <p class="rvmsg" id="rv-bulk-msg" role="status"></p>
     <textarea class="rvout" id="out" readonly hidden></textarea>
@@ -346,7 +348,15 @@ window.__rvEdit = {parts: partsOf, set: setEdit};
 // --- 編集モードの操作: ダブルクリックでの文言編集（大きな表示の、選んでいる案だけ。部品の移動・リサイズは廃止） ---
 var DONE = "PPTX に反映するには、Claude に渡して、再承認してください";
 function editing(nn) { return $("pg-" + nn).classList.contains("rv-editing"); }
-function editNote(nn, msg) { var e = $("pg-" + nn).querySelector(".rv-edit-note"); if (e) e.textContent = msg; }
+var FLASH = {};
+function editNote(nn, msg, flash) {  // flash が真なら、目立つ形で出し、4 秒後に通常の表示へ戻す（取り消しの理由）
+  var e = $("pg-" + nn).querySelector(".rv-edit-note");
+  if (!e) return;
+  e.textContent = msg;
+  e.classList.toggle("rv-flash", !!flash);
+  clearTimeout(FLASH[nn]);
+  if (flash) FLASH[nn] = setTimeout(function () { e.classList.remove("rv-flash"); }, 4000);
+}
 function ppOf(sh, t) {  // クリックされた要素を含む、いちばん内側の pp-* 要素の番号
   for (var e = t; e && e !== sh; e = e.parentNode) if (e.nodeType === 1 && ppKind(e)) return ppEls(sh).indexOf(e);
   return -1;
@@ -361,11 +371,15 @@ function startText(sh, nn, k, i, el) {
   var before = ownTexts(el).map(function (n) { return n.nodeValue.trim(); }), shape = structOf(el), nl = lines(el);
   el.setAttribute("contenteditable", "plaintext-only");
   el.focus();
+  el.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); el.blur(); }  // Enter は改行にせず、確定として扱う
+  });
   el.addEventListener("blur", function () {
     var now = ownTexts(el).map(function (n) { return n.nodeValue.trim(); });
     var same = now.length === before.length && structOf(el) === shape && lines(el) === nl;  // Enter は改行の文字を足す（段落の追加）
     el.removeAttribute("contenteditable");
-    if (!same) { paint(sh, nn, k); editNote(nn, "段落の追加・削除は Claude に依頼してください（この編集は取り消しました）"); return; }
+    if (now.every(function (t) { return t === ""; })) { paint(sh, nn, k); editNote(nn, "取り消しました（文字がすべて空になったため、元の文言に戻しました）", true); return; }
+    if (!same) { paint(sh, nn, k); editNote(nn, "取り消しました（段落の追加・削除は Claude に依頼してください）", true); return; }
     if (now.every(function (t, j) { return t === before[j]; })) return;
     setEdit(nn, k, i, {text: now.slice()});
     editNote(nn, DONE);
