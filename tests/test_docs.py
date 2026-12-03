@@ -65,6 +65,7 @@ _SUBCOMMANDS = {
         "build *",
         "clean *",
         "pick-dir *",
+        "slides-apply *",
         "relocate *",  # relocate-overwrite は事前承認に入れない（置き換えるので、承認を得たあとだけ）
     ],
     "doctor": ["doctor"],
@@ -649,6 +650,20 @@ def test_edit_の_frontmatter_は利用者起動で_上書き版を許可に含�
 )
 def test_edit_の_skill_md_に必須の語が書いてある(word):
     assert word in skill_text("edit")
+
+
+def test_edit_は断片の名前の手での詰め直しを書かず_slides_apply_で並べ替える():
+    text = skill_text("edit")
+    assert "slides-apply" in text
+    assert "ops.json" in text
+    assert "詰め直" not in text
+    assert "`rm`" not in text
+
+
+@pytest.mark.parametrize("word", ["slides", "predecessor_changed", "warnings", "deck", "undo"])
+def test_create_は_slides_の取り込み結果の扱いを書く(word):
+    body = skill_text("create").split("## 5. 案の選択", 1)[1].split("## 6. PPTX", 1)[0]
+    assert word in body
 
 
 def test_edit_は_取り込みの処理の中で_finalize_と_build_を実行しない():

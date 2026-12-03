@@ -322,3 +322,17 @@ def test_fixed_pages_先頭と裏表紙を返す(work):
     assert reslide.fixed_pages(work) == ["01"]
     (work / "script.md").unlink()
     assert reslide.fixed_pages(work) == []
+
+
+def test_挿入は末尾の次の番号で足して_order_で位置へ動かせる(work):
+    """edit スキルの手順: 新しいスライドは 06 として足し、slides-apply で好きな位置へ動かす。"""
+    (work / "script.md").write_text(
+        SCRIPT + "\n## S06 追加\n- layout: content\n- 成功条件: K1\n- ヘッドメッセージ: 追加したページ\n",
+        encoding="utf-8",
+    )
+    write_slide(work / "slides", "06", _frag("ページ06"))
+    out = reslide.apply(work, {"order": ["01", "02", "06", "03", "04", "05"], "delete": []})
+    assert {"from": "06", "to": "03"} in out["renamed"]
+    assert "ページ06" in (work / "slides" / "03-R1.html").read_text(encoding="utf-8")
+    assert [s["id"] for s in script_lint.parse((work / "script.md").read_text(encoding="utf-8"))][-1] == "S06"
+    candidates.collect(work)
