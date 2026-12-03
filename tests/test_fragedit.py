@@ -12,8 +12,6 @@ FRAG = """<section class="slide" data-layout="body" data-type="body">
   <div class="pp-text" data-ph="title" style="height:120px">表紙の題</div>
 </section>"""  # noqa: E501
 
-POS = "left:96px;top:140px;width:500px;height:100px"
-
 
 def test_parts_文書順に番号を振る():
     ps = parts(FRAG)
@@ -24,17 +22,27 @@ def test_parts_文書順に番号を振る():
     assert len(ps[1].texts) == 2
     assert len(ps[2].texts) == 0
     assert len(ps[3].texts) == 1
-    assert ps[1].style == {"left": "96px", "top": "140px", "width": "500px", "height": "100px"}
-    s, e = ps[1].style_value
-    assert FRAG[s:e] == POS
     assert [FRAG[a:b] for a, b in ps[1].texts] == ["本文 A", "本文 B"]
 
 
-def test_apply_位置とサイズだけ書き換える():
-    got = apply(FRAG, {1: {"left": 100, "width": 420}})
-    assert got == FRAG.replace(POS, "left:100px;top:140px;width:420px;height:100px")
-    assert apply(FRAG, {4: {"height": 0}}) == FRAG.replace("width:400px;height:0", "width:400px;height:0px")
-    assert apply(FRAG, {4: {"width": 0}}) == FRAG.replace("width:400px;height:0", "width:0px;height:0")
+GONE = "位置・大きさの編集は廃止しました。文言だけを渡してください"
+
+
+@pytest.mark.parametrize(
+    ("index", "item"),
+    [
+        (1, {"left": 100}),
+        (1, {"width": 1}),
+        (1, {"top": 1, "text": ["a", "b"]}),
+        (0, {"left": 1}),  # 固定部分でも、固定のエラーではなく廃止のエラー
+        (4, {"height": 0}),
+    ],
+)
+def test_位置と大きさは廃止のエラーで断る(index, item):
+    errs = validate(FRAG, {index: item})
+    assert errs == [f"要素 {index}: {GONE}"]
+    with pytest.raises(ValueError, match="廃止しました"):
+        apply(FRAG, {index: item})
 
 
 def test_apply_文言を書き換えエスケープする():
@@ -53,19 +61,11 @@ def test_apply_実体参照をまたいだ文言は_1_つのテキストとし�
 @pytest.mark.parametrize(
     ("html", "items", "index"),
     [
-        (FRAG, {0: {"left": 1}}, 0),
-        (FRAG, {3: {"top": 1}}, 3),
-        (FRAG, {99: {"left": 1}}, 99),
+        (FRAG, {99: {"text": ["x"]}}, 99),
         (FRAG, {2: {"text": ["x"]}}, 2),
         (FRAG, {1: {"text": ["x"]}}, 1),
         (FRAG, {1: {"text": ["x", 2]}}, 1),
-        (FRAG, {1: {"left": 1.5}}, 1),
-        (FRAG, {1: {"left": True}}, 1),
-        (FRAG, {1: {"width": -1}}, 1),
-        (FRAG, {1: {"height": -1}}, 1),
         (FRAG, {1: {"color": 1}}, 1),
-        ('<div class="pp-text" style="left:1px;top:2px">x</div>', {0: {"width": 5}}, 0),
-        ('<div class="pp-text" style="margin-left:1px">x</div>', {0: {"left": 5}}, 0),
     ],
 )
 def test_validate_直せないものを断る(html, items, index):
@@ -84,15 +84,14 @@ def test_validate_題の文言は直せる():
 
 def test_改行コードと_BOM_を保つ():
     crlf = FRAG.replace("\n", "\r\n")
-    got = apply(crlf, {1: {"left": 100, "text": ["X", "本文 B"]}})
-    assert got == crlf.replace("left:96px;top:140px", "left:100px;top:140px").replace("本文 A", "X")
+    got = apply(crlf, {1: {"text": ["X", "本文 B"]}})
+    assert got == crlf.replace("本文 A", "X")
     bom = "\ufeff" + crlf
-    got = apply(bom, {4: {"width": 7}, 1: {"text": ["X", "Y"]}})
-    assert got == bom.replace("width:400px", "width:7px").replace("本文 A<br>本文 B", "X<br>Y")
+    got = apply(bom, {1: {"text": ["X", "Y"]}})
+    assert got == bom.replace("本文 A<br>本文 B", "X<br>Y")
 
 
 def test_開始タグの属性に大なりや単一引用符や大文字の_STYLE_があっても番号がずれない():
     html = '<div class="pp-text" data-note="a>b" STYLE=\'left:1px;top:2px;width:3px;height:4px\'>x</div>'
     assert len(parts(html)) == 1
-    assert apply(html, {0: {"left": 9}}) == html.replace("left:1px", "left:9px")
-    assert apply(html, {0: {"left": 9}}).count("STYLE='left:9px;top:2px;width:3px;height:4px'") == 1
+    assert apply(html, {0: {"text": ["y"]}}) == html.replace(">x<", ">y<")
