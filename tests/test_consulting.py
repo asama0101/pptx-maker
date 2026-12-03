@@ -339,14 +339,19 @@ def test_evaluate_表紙で始まる原稿は_R10_が_ok(tmp_path):
 PICT = '<div class="pp-picture" data-alt="図">x</div>' + NOTE
 
 
-def test_evaluate_図表が主役でない案は_R17_が_warn(tmp_path):
+def test_evaluate_図表が主役でない案は_R17_が_ng(tmp_path):
     slides = _slides() | {"02-R1.html": PICT, "02-R2.html": OKH}
     r = consulting.evaluate(_work(tmp_path, _deck("- 論点: ①\n"), None, slides))
     v = r["pages"]["02"]["variants"]
     assert {x["rule"]: x["status"] for x in v["R1"]}["R17"] == "ok"
-    assert {x["rule"]: x["status"] for x in v["R2"]}["R17"] == "warn"
+    assert {x["rule"]: x["status"] for x in v["R2"]}["R17"] == "ng"
     assert "R17" not in {x["rule"] for x in r["pages"]["01"]["variants"]["R1"]}  # 表紙
     assert "R17" not in {x["rule"] for x in r["pages"]["03"]["variants"]["R1"]}  # 裏表紙
+
+
+def test_R17_は必須の機械検査():
+    r17 = next(r for r in consulting.RULES if r["id"] == "R17")
+    assert (r17["level"], r17["kind"], r17["where"]) == ("必須", "機械", "candidates")
 
 
 def test_evaluate_R20_R23_R26_は_build_時の検査(tmp_path):

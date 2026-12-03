@@ -167,9 +167,10 @@ RULES = [
     _m(
         "R17",
         "本体は視覚的な証拠",
-        "推奨",
+        "必須",
         "candidates",
-        "箇条書きより、図・表・グラフを証拠にする（図・絵・表・グラフが主役でない案は review-page が警告する）。",
+        "箇条書きより、図・表・グラフを証拠にする（図・絵・表・グラフ、または図形・線で組んだ図が主役でない案は ng。"
+        "選ばれた案が ng だと finalize が止まる）。",
     ),
     _m(
         "R18",
@@ -333,7 +334,7 @@ _FRAGMENT_RULES = ("R22", "R18", "R31", "R28", "R25")  # 断片単位の検査
 _NO_BODY = {"cover", "closing", "divider"}
 _BUILD_RULES = ("R20", "R23", "R26")  # build 時の check（HTML を測る）で検査する。evaluate では実行しない
 _BUILD_MESSAGE = "build 時の check（chromeSpec・fontMin など）で検査します"
-_WARN_ONLY = {"R15", "R17", "R20", "R22", "R30"}  # 近似で警告するルール。必須でも ng にしない
+_WARN_ONLY = {"R15", "R20", "R22", "R30"}  # 近似で警告するルール。必須でも ng にしない
 _AI_PAGE_RULES = {
     "R05",
     "R19",

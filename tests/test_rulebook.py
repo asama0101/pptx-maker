@@ -95,6 +95,21 @@ def test_R25_文字量が上限を超えた案を指摘する():
     assert "R25" not in {f["rule"] for f in candidates.fragment_findings(ok, body=True)}
 
 
+def test_R25_の上限は_400_字():
+    assert [
+        f["rule"]
+        for f in candidates.fragment_findings(f'<div class="pp-text">{"あ" * 400}</div>', body=True)
+        if f["rule"] == "R25"
+    ] == []
+    hits = [
+        f
+        for f in candidates.fragment_findings(f'<div class="pp-text">{"あ" * 401}</div>', body=True)
+        if f["rule"] == "R25"
+    ]
+    assert len(hits) == 1
+    assert "400 字以内" in hits[0]["message"]
+
+
 def test_R25_は_evaluate_で_warn(tmp_path):
     big = f'<div class="pp-text">{"あ" * (candidates.TEXT_MAX + 1)}</div>' + NOTE
     work = _work(tmp_path, _deck("- 論点: ①\n"), None, _slides() | {"02-R2.html": big})
