@@ -6,7 +6,7 @@ import json
 import pytest
 from pptx_maker import candidates, choices, cli, finalize, initdir, paths, rulebook
 
-from tests._flow import copied
+from tests._flow import copied, relax_gate
 
 
 def _slides(work, **frags):
@@ -246,6 +246,7 @@ def test_AI判定を全部記録すれば_finalize_は通る(work, tmp_path):
     _choice(work, ch, "01")
     _choice(work, ch, "02")
     home = tmp_path / "none"
+    relax_gate(work, home)
     rulebook.import_reviews(work, _ai_reviews(consulting.pending_ai(work, home)), home)
     assert consulting.pending_ai(work, home) == []
     assert finalize.finalize(work, ch, home=home) == work / "final.html"
@@ -511,6 +512,7 @@ def _pend(work, home):
 @pytest.fixture
 def scripted(work, tmp_path):
     (work / "script.md").write_text(_SCRIPT, encoding="utf-8")
+    relax_gate(work, tmp_path / "none")
     return work, tmp_path / "none"
 
 
@@ -682,3 +684,19 @@ def test_ページの断片がすべて消えたら_ページの判定は_pendin
     for f in (work / "slides").glob("02-R*.html"):  # 末尾のページなので、番号の連続は崩れない
         f.unlink()
     assert "R35 S02（断片が変わった）" in _pend_raw(work, home)
+
+
+def test_finalize_は選ばれた案のゲートの_ng_で止まる(work, tmp_path):
+    (work / "script.md").write_text(_SCRIPT, encoding="utf-8")
+    (work / "design.md").write_text("## ページごと\n", encoding="utf-8")  # R37 の対象外。R17 だけを見る
+    home = tmp_path / "none"
+    ch = tmp_path / "ch"
+    _choice(work, ch, "01")
+    _choice(work, ch, "02")
+    from pptx_maker import consulting
+
+    rulebook.import_reviews(work, _ai_reviews(consulting.pending_ai(work, home)), home)
+    with pytest.raises(ValueError, match="S02: R17 本体は視覚的な証拠 が NG です") as e:
+        finalize.finalize(work, ch, home=home)
+    assert "AI 判定が済んでいません" not in str(e.value)  # 判定は済んでいて、ゲートだけが止める
+    assert not (work / "final.html").exists()

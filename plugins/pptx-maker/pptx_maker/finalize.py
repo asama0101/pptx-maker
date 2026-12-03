@@ -57,6 +57,8 @@ def finalize(work: Path, choices_dir: Path, home=None) -> Path:
             + "、".join(pending)
             + "（採点表で判定して rule-review-import で記録する。使わないルールは /pptx-maker:rules で無効にできる）"
         )
+    if (work / "script.md").is_file():
+        problems += consulting.gate_problems(work, {nn: c["pick"] for nn, c in ch.items() if nn in picked}, home)
     if problems:
         raise ValueError("\n".join(problems))
     body = "\n".join(picked[nn] for nn in sorted(picked))

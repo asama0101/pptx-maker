@@ -635,3 +635,27 @@ def pending_ai(work, home=None) -> list[str]:
     for nn, pg in res["pages"].items():
         out += [label(x, f"S{nn}") for x in pg["deck_rules"] if x["status"] == "pending"]
     return out
+
+
+GATE_RULES = ("R17", "R35", "R36", "R37")  # finalize が、選ばれた案の ng で止めるルール
+
+
+def gate_problems(work, picked: dict[str, str], home=None) -> list[str]:
+    """選ばれた案（picked: {"02": "R1"}）のゲートのルール（GATE_RULES）の ng を、1 件 1 文で返す。
+    無効にしたルールは evaluate に出ないので数えない。判定待ち（pending）は pending_ai が止めるので数えない。"""
+    res = evaluate(work, home)
+    names = {r["id"]: r["name"] for r in res["rules"]}
+
+    def line(place, x):
+        msg = f"（{x['message']}）" if x["message"] else ""
+        return f"{place}: {x['rule']} {names[x['rule']]} が NG です{msg}"
+
+    def ng(items):
+        return [x for x in items if x["rule"] in GATE_RULES and x["status"] == "ng"]
+
+    out = [line("資料全体", x) for x in ng(res["deck"])]
+    for nn, pick in sorted(picked.items()):
+        pg = res["pages"].get(nn)
+        if pg:
+            out += [line(f"S{nn}", x) for x in ng(pg["deck_rules"] + pg["variants"].get(pick, []))]
+    return out

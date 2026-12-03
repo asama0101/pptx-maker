@@ -6,6 +6,17 @@ from pathlib import Path
 from pptx_maker import candidates, choices, cli
 
 
+def relax_gate(work: Path, home: Path) -> None:
+    """文字だけの断片・成功条件のない設計図でも finalize を通す（ゲートの検査が目的でないテスト用）。
+    設計図を資料全体の節のないものに差し替え（R37 の対象外）、R17 を無効にする。"""
+    (work / "design.md").write_text("## ページごと\n", encoding="utf-8")
+    rules = home / "rules"
+    rules.mkdir(parents=True, exist_ok=True)
+    (rules / "custom.json").write_text(
+        json.dumps({"custom": [], "overrides": {"R17": {"enabled": False}}}), encoding="utf-8"
+    )
+
+
 def write_choices(base: Path, picks: dict[str, str], work: Path | None = None) -> Path:
     """`base/choices/<NN>.json` に承認済みの選択を書き、`base` を返す。`work` があれば、選んだ断片の指紋（frag）も書く
     （finalize が承認のあとの変更を見つけるのに要る）。"""
