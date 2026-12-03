@@ -19,4 +19,8 @@
 | adr/0005-success-criteria-gate-purpose-fit.md | 目的を成功条件に分け、ページとの対応を `lint-script` で止める |
 
 ## 実装計画（どの順で作るか）
-進行中の計画はない（完了した計画は `plans/archive/`）。
+| 文書 | 内容 |
+|---|---|
+| plans/diagram-first-b-gate.md | 図解と成功条件の段階 B（R17 の ng 化、絵の検査、`finalize` のゲート、承認の扱い） |
+
+完了した計画は `plans/archive/`。
