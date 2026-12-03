@@ -271,3 +271,8 @@ def test_絵のページの指摘は件数とページを示す():
 
 def test_図表が絵でないページは見ない():
     assert candidates.picture_share_warnings({"02": {"R1": _TXT, "R2": _TXT}}, {"02": "表 — 比較"}) == []
+
+
+def test_絵に表が混ざる案も絵の案に数える():
+    mixed = _PIC + '<div class="pp-table"></div>'
+    assert candidates.picture_share_warnings({"02": {"R1": mixed, "R2": _TXT}}, {"02": "絵/自由 — x"}) == []

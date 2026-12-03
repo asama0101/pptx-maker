@@ -396,7 +396,10 @@ def cmd_review_page(args) -> int:
         warnings = candidates.main_visual_warnings(cands, exempt)
         if script.is_file():
             slides = script_lint.parse(paths.read_text(script))
-            figs = {s["id"][1:]: str(s["fields"].get("図表") or "") for s in slides}
+            figs = {
+                s["id"][1:]: " ".join(f) if isinstance(f := s["fields"].get("図表"), list) else (f or "")
+                for s in slides
+            }
             warnings += candidates.picture_share_warnings(cands, figs)
         print(json.dumps({"path": str(page), "warnings": warnings + notes}, ensure_ascii=False))
         if not args.no_open:

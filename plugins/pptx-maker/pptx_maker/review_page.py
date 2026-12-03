@@ -512,7 +512,13 @@ function gateIssues(nn) {  // 選んだ案の、ゲートの NG（と R35・R36 
   return pageRules(nn, k).filter(function (x) { return (GATE[x.rule] && x.status === "ng") || ((x.rule === "R35" || x.rule === "R36") && x.status === "pending"); });
 }
 function gateNames(nn) { return gateIssues(nn).map(function (x) { return x.rule + (x.status === "pending" ? "（判定待ち）" : ""); }).join("・"); }
-function gateNote(nn) { var g = gateNames(nn); return g ? "この案には finalize で止まる指摘があります: " + g + "。承認はできますが、直さないと finalize で止まります。" : ""; }
+function gateNote(nn) {  // 個別承認のカードの警告。NG は「直さないと止まる」、判定待ちだけなら「承認のあとで判定する」
+  var is = gateIssues(nn), ng = is.filter(function (x) { return x.status === "ng"; }), pe = is.filter(function (x) { return x.status === "pending"; });
+  var s = "";
+  if (ng.length) s += "この案には finalize で止まる指摘があります: " + ng.map(function (x) { return x.rule; }).join("・") + "。承認はできますが、直さないと finalize で止まります。";
+  if (pe.length) s += (s ? " " : "") + pe.map(function (x) { return x.rule; }).join("・") + " の AI 判定がまだです。承認のあとで判定を記録すれば finalize できます。";
+  return s;
+}
 function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
   var done = [], why = {edits: [], comment: [], gate: [], nopick: []};
   order.forEach(function (nn) {

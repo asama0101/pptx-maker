@@ -186,11 +186,15 @@
         const e = base(el, 'picture', idx);
         e.alt = el.dataset.alt || '';
         // 絵の中の文字の実寸（描画されるものだけ。viewBox の拡大縮小は getScreenCTM の倍率で反映する）
-        e.texts = [...el.querySelectorAll('svg text')].flatMap((t) => {
-          const m = t.getScreenCTM && t.getScreenCTM();
-          const r = t.getBoundingClientRect();
+        e.texts = [...el.querySelectorAll('svg text, svg tspan')].flatMap((t) => {
+          if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return [];   // 自分の文字を持たない要素は数えない
+          const host = t.closest('text');
+          const m = host.getScreenCTM && host.getScreenCTM();
+          const r = host.getBoundingClientRect();
           if (!m || !r.width || !r.height) return [];
-          return [{ size_px: px(getComputedStyle(t).fontSize) * Math.hypot(m.a, m.b), text: t.textContent.trim().slice(0, 20) }];
+          const scale = Math.abs(m.a * m.d - m.b * m.c) / Math.hypot(m.a, m.b);   // 文字の縦の倍率（回転・縦横の倍率違い・傾きに強い）
+          const own = [...t.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+          return [{ size_px: px(getComputedStyle(t).fontSize) * scale, text: own.slice(0, 20) }];
         });
         return e;
       }

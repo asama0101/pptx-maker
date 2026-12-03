@@ -132,3 +132,28 @@ def test_review_page_は絵のページで絵が主役の案が足りないと�
     assert cli.main(["review-page", str(work), "--no-open", "--no-measure"]) == 0
     warnings = json.loads(capsys.readouterr().out)["warnings"]
     assert "02: 図表が絵/ のページですが、絵が主役の案が 0 / 2 案です（半数以上＝1 案以上を絵にする）" in warnings
+
+
+def test_図表を箇条書きで書いても絵のページとして警告する(tmp_path, capsys):
+    from pptx_maker import cli
+
+    work = _work(tmp_path)
+    write_slide(work / "slides", "01", COVER)
+    write_slide(work / "slides", "03", CLOSING)
+    gate_ok(work)
+    md = (work / "script.md").read_text(encoding="utf-8").replace("- 図表: 表 — 比較", "- 図表:\n  - 絵/自由 — 経路")
+    (work / "script.md").write_text(md, encoding="utf-8")
+    write_slide(work / "slides", "02", '<div class="pp-text">文字だけ</div>', '<div class="pp-text">文字だけ</div>')
+    capsys.readouterr()
+    assert cli.main(["review-page", str(work), "--no-open", "--no-measure"]) == 0
+    assert any("02: 図表が絵/ のページ" in w for w in json.loads(capsys.readouterr().out)["warnings"])
+
+
+@pytest.mark.slow
+def test_判定待ちだけのページの個別承認は_判定が要るという案内を出す(tmp_path):
+    with _open(tmp_path, _drop_reviews) as pg:
+        _pick(pg, "02")
+        pg.click("#pg-02 [data-act='approve']")
+        note = pg.text_content("#pg-02 .rvctl > .rvnote:not(.rv-edit-note)")
+        assert "AI 判定がまだ" in note
+        assert "止まる指摘" not in note

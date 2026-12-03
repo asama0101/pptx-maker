@@ -86,3 +86,25 @@ def test_既存の絵の見本は検査に通る(name):
     model = model_of(html)
     bad = [x for x in check.check_model(model, _info()) if x["rule"] in ("pictureText", "pictureAlt")]
     assert bad == []
+
+
+def _sizes(html):
+    pics = [e for e in model_of(html)[0]["elements"] if e["kind"] == "picture"]
+    return {t["text"]: t["size_px"] for t in pics[0]["texts"]}
+
+
+@pytest.mark.slow
+def test_tspan_の小さい文字は_tspan_の実寸で測る():
+    html = _svg('<text x="10" y="40" font-size="24">大<tspan font-size="6">小</tspan></text>')
+    sizes = _sizes(html)
+    assert sizes["小"] == pytest.approx(12, abs=0.5)  # 2 倍に拡大された絵の 6px
+
+
+@pytest.mark.slow
+def test_縦横の倍率が違う絵は縦の実寸で測る():
+    html = (
+        '<div class="pp-picture" data-alt="図" style="position:absolute;left:80px;top:120px;width:800px;height:100px">'
+        '<svg viewBox="0 0 400 100" width="100%" height="100%" preserveAspectRatio="none">'
+        '<text x="10" y="40" font-size="15">字</text></svg></div>'
+    )
+    assert _sizes(html)["字"] == pytest.approx(15, abs=0.5)  # 横 2 倍・縦 1 倍

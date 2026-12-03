@@ -255,7 +255,7 @@ def picture_share_warnings(cands: dict[str, dict[str, str]], figs: dict[str, str
         if not figs.get(nn, "").startswith("絵/"):
             continue
         need = -(-len(variants) // 2)
-        n = sum(1 for html in variants.values() if variant_meta(html)["kind"] == "絵")
+        n = sum(1 for html in variants.values() if re.search(r"""class\s*=\s*["'][^"']*\bpp-picture(?![\w-])""", html))
         if n < need:
             out.append(
                 f"{nn}: 図表が絵/ のページですが、絵が主役の案が {n} / {len(variants)} 案です"
