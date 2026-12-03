@@ -53,13 +53,14 @@ MACHINE = [
     "R28",
     "R30",
     "R31",
+    "R37",
 ]
-AI = ["R01", "R02", "R03", "R04", "R05", "R07", "R08", "R09", "R11", "R19", "R21", "R24", "R27", "R29", "R35"]
+AI = ["R01", "R02", "R03", "R04", "R05", "R07", "R08", "R09", "R11", "R19", "R21", "R24", "R27", "R29", "R35", "R36"]
 HUMAN = ["R32", "R33", "R34"]
 
 
-def test_登録簿は_R01_から_R35_で_機械17_AI15_人3():
-    assert [r["id"] for r in consulting.RULES] == [f"R{i:02d}" for i in range(1, 36)]
+def test_登録簿は_R01_から_R37_で_機械18_AI16_人3():
+    assert [r["id"] for r in consulting.RULES] == [f"R{i:02d}" for i in range(1, 38)]
     by_kind = {k: [r["id"] for r in consulting.RULES if r["kind"] == k] for k in ("機械", "AI", "人")}
     assert by_kind == {"機械": MACHINE, "AI": AI, "人": HUMAN}
 
@@ -140,7 +141,7 @@ def test_effective_rules_は上書き_無効_カスタムを反映する(tmp_pat
     assert eff["R13"]["level"] == "推奨"
     assert "R14" not in eff
     assert eff["C01"]["pattern"] == "要検討"
-    assert len(eff) == 35  # 35 - 1 + 1
+    assert len(eff) == 37  # 37 - 1 + 1
     assert consulting.RULES[12]["name"] != "改名"  # 組み込みの定数は変わらない
 
 
@@ -150,7 +151,7 @@ def test_effective_rules_は上書き_無効_カスタムを反映する(tmp_pat
 def test_rule_list_は有効なルールだけ_kind_で絞れる(home, capsys):
     code, out, _ = _run(capsys, "rule", "list")
     assert code == 0
-    assert len(json.loads(out)) == 35
+    assert len(json.loads(out)) == 37
     code, out, _ = _run(capsys, "rule", "list", "--kind", "人")
     assert [r["id"] for r in json.loads(out)] == HUMAN
 

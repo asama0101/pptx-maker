@@ -19,7 +19,7 @@ allowed-tools: 'Read(${CLAUDE_PLUGIN_ROOT}/references/*) Read(${CLAUDE_PLUGIN_RO
 | 用語 | 意味 |
 |---|---|
 | 案 | 1 ページを別のレイアウトで書いた HTML の断片（`NN-R1.html`〜`NN-R4.html`）。ページごとに 2〜4 案 |
-| 鉄板ルール | コンサル資料の作法 R01〜R35。機械（コード）・AI（Claude）・人（利用者）が検査する |
+| 鉄板ルール | コンサル資料の作法 R01〜R37。機械（コード）・AI（Claude）・人（利用者）が検査する |
 
 ## 全体の流れ
 | 章 | やること |

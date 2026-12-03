@@ -250,19 +250,142 @@ def consulting_findings(md: str, design: str | None = None) -> list[dict]:
                     "message": f"{closing[-1]['id']}: 裏表紙に論点 {''.join(miss)} が出ていません（回収する）",
                 }
             )
+    out.extend(_success_findings(md, design))
     return out
 
 
 _DESIGN_REQUIRED = ("目的", "読み手", "読み手の前提知識", "求める決定")
+_CRITERIA_HEAD = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\*{0,2}成功条件\*{0,2}[ \t]*[:：]")
+_CRITERIA_ITEM = re.compile(r"^[ \t]+[-*][ \t]+(K\d+)[ \t]*(?:[\[［](理解|承認)[\]］])?[ \t]*(.*)$")
+_DECISION_LINE = re.compile(
+    r"^[ \t]*(?:[-*][ \t]+)?\*{0,2}求める決定\*{0,2}[ \t]*[:：]\*{0,2}[ \t]*(.*)$", re.MULTILINE
+)
+# 絵/<種類> に書ける名前。追加 5 本（proportion-bar 以降）の見本ファイルは、あとの段階で足す
+PICTURE_KINDS = (
+    "traffic-flow",
+    "network",
+    "failure",
+    "annotate",
+    "proportion-bar",
+    "impact-timeline",
+    "layers-bandwidth",
+    "path-overlay",
+    "payback-curve",
+    "自由",
+)
+
+
+def overall_section(design: str | None) -> str | None:
+    """設計図の「## 資料全体」の節の本文（コメントを除く）。節がない設計図（1 枚物）は None。"""
+    if not design:
+        return None
+    m = re.search(r"^##\s*資料全体[^\n]*\n(.*?)(?=^##\s|\Z)", design, re.MULTILINE | re.DOTALL)
+    if not m:
+        return None
+    return re.sub(r"<!--.*?-->", "", m.group(1), flags=re.DOTALL)  # コメントの中の書き方の例は、書いたことにしない
+
+
+def success_criteria(design: str | None) -> list[dict]:
+    """資料全体の「成功条件」の項目。{"id": "K1", "tag": "理解" | "承認" | "", "text": str} の一覧（なければ空）。"""
+    section = overall_section(design)
+    if section is None:
+        return []
+    out, inside = [], False
+    for line in section.splitlines():
+        if _CRITERIA_HEAD.match(line):
+            inside = True
+        elif inside:
+            m = _CRITERIA_ITEM.match(line)
+            if m:
+                out.append({"id": m.group(1), "tag": m.group(2) or "", "text": m.group(3).strip()})
+            elif line.strip() and not line[0].isspace():
+                inside = False  # 字下げのない行（次の項目）で終わる
+    return out
+
+
+def _page_links(fields) -> tuple[set[str], bool]:
+    """ページの「成功条件」欄が指す成功条件の番号の集合と、付録の印があるか。"""
+    toks = [t for t in re.split(r"[,，、\s]+", _text(fields.get("成功条件"))) if t]
+    return {t for t in toks if re.fullmatch(r"K\d+", t)}, "付録" in toks
+
+
+def _success_findings(md: str, design: str | None) -> list[dict]:
+    """R37（成功条件との対応）の指摘。{"rule", "slide"（None は資料全体）, "message"}。
+    資料全体の節がない設計図（1 枚物）は検査しない。"""
+    section = overall_section(design)
+    if section is None:
+        return []
+    criteria = success_criteria(design)
+    slides = parse(md)
+    body = [s for s in slides if _layout(s["fields"]) in _BODY_LAYOUTS]
+    linked = {s["id"]: _page_links(s["fields"])[0] for s in body}
+    out: list[dict] = []
+
+    def deck(message):
+        out.append({"rule": "R37", "slide": None, "message": f"設計図: {message}"})
+
+    if len(criteria) < 2:
+        deck(
+            f"成功条件が {len(criteria)} 個です（2 個以上。「- 成功条件:」の下に「  - K1 [理解] …」"
+            "「  - K2 [承認] …」の形で 3〜5 個書く）"
+        )
+    if criteria:
+        tags = {c["tag"] for c in criteria}
+        if "理解" not in tags:
+            deck("成功条件に [理解] がありません（読み手が何を共有できるかを 1 個以上、「K1 [理解] …」の形で書く）")
+        if "承認" not in tags:
+            deck("成功条件に [承認] がありません（読み手が何を承認できるかを 1 個以上、「K2 [承認] …」の形で書く）")
+    for c in criteria:
+        if not any(c["id"] in ids for ids in linked.values()):
+            deck(
+                f"成功条件 {c['id']} に紐づくページがありません"
+                f"（ページに「- 成功条件: {c['id']}」を書くか、設計図の成功条件を直す）"
+            )
+    m = _DECISION_LINE.search(section)
+    decision = re.search(r"S\d{2}", m.group(1)) if m else None
+    if decision:
+        for c in criteria:
+            if c["tag"] == "承認" and c["id"] not in linked.get(decision.group(0), set()):
+                deck(f"[承認] の成功条件 {c['id']} が、求める決定のページ（{decision.group(0)}）に紐づいていません")
+
+    known = {c["id"] for c in criteria}
+    for s in body:
+        sid, f = s["id"], s["fields"]
+
+        def page(message, sid=sid):
+            out.append({"rule": "R37", "slide": sid, "message": f"{sid}: {message}"})
+
+        ids, appendix = _page_links(f)
+        if not ids and not appendix:
+            page("成功条件がありません（「- 成功条件: K1,K2」の形で書く。付録なら「- 成功条件: 付録」）")
+        for k in sorted(ids - known):
+            page(f"成功条件 {k} は設計図にありません")
+        if not _text(f.get("図だけで伝わること")).strip():
+            page("図だけで伝わること（1 文）がありません")
+        fig = _text(f.get("図表")).strip()
+        if not fig:
+            page("図表がありません（絵/<種類>・型（表・グラフ・自由設計）・「なし（理由: …）」のどれかで書く）")
+        elif fig.startswith("なし") and not re.match(r"なし[（(]理由[:：]\s*\S.*[)）]", fig):
+            page("図表が「なし」だけです。理由を「図表: なし（理由: …）」の形で書いてください")
+        elif fig.startswith(("文字のみ", "箇条書き")):
+            page(
+                "図表が「文字のみ」「箇条書き」です。図・表・グラフにするか、「図表: なし（理由: …）」と書いてください"
+            )
+        elif fig.startswith("絵/"):
+            kind = re.split(r"[\s—―:：（(]", fig[2:], maxsplit=1)[0]
+            if kind not in PICTURE_KINDS:
+                page(f"絵の種類 {kind!r} は使えません（{', '.join(PICTURE_KINDS)}）")
+            if not _text(f.get("図の設計")).strip():
+                page("図表が絵/ のページには「図の設計」（主張の種類・選んだ表現・理由）が必要です")
+    return out
 
 
 def _design_problems(design: str) -> list[str]:
     """設計図の「## 資料全体」の必須項目（目的・読み手・読み手の前提知識・求める決定）が、空欄か欠けていれば指摘する。
     「## 資料全体」がない設計図（1 枚物）は検査しない。"""
-    m = re.search(r"^##\s*資料全体[^\n]*\n(.*?)(?=^##\s|\Z)", design, re.MULTILINE | re.DOTALL)
-    if not m:
+    section = overall_section(design)
+    if section is None:
         return []
-    section = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.DOTALL)  # コメントの中の書き方の例は、書いたことにしない
     return [
         f"設計図: 資料全体に「{name}」がありません"
         for name in _DESIGN_REQUIRED

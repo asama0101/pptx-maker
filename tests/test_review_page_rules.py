@@ -46,7 +46,7 @@ def _work(tmp_path: Path, script: str | None = SCRIPT, design: str | None = DESI
 
 def test_build_embeds_rule_data_when_script_exists(tmp_path):
     data = _rules_data(review_page.build(_work(tmp_path)).read_text(encoding="utf-8"))
-    assert len(data["rules"]) == 35
+    assert len(data["rules"]) == 37
     r12 = [r for r in data["pages"]["02"]["deck_rules"] if r["rule"] == "R12"]
     assert [r["status"] for r in r12] == ["ng"]
     assert set(data["pages"]["02"]["variants"]) == {"R1", "R2"}
@@ -133,7 +133,7 @@ def test_tabs_switch_and_rules_table_lists_r12(page):
     page.click("#rv-tab-rules")
     assert page.is_hidden("#pages")
     assert page.is_visible("#rv-rules")
-    assert page.locator("#rv-rules tbody tr").count() == 35
+    assert page.locator("#rv-rules tbody tr").count() == 37
     cell = page.locator("#rv-rules tr[data-rule='R12'] td[data-pg='02']")
     assert cell.text_content().strip() == "NG"  # 色だけでなく文字でも出す
     assert "論点の欄がありません" in cell.get_attribute("title")
@@ -143,10 +143,10 @@ def test_tabs_switch_and_rules_table_lists_r12(page):
 
 
 @pytest.mark.slow
-def test_rules_table_is_ordered_r01_to_r35(page):
+def test_rules_table_is_ordered_r01_to_r37(page):
     page.click("#rv-tab-rules")
     ids = page.locator("#rv-rules tbody tr").evaluate_all("rows => rows.map(r => r.dataset.rule)")
-    assert ids == [f"R{i:02d}" for i in range(1, 36)]  # 区分（必須・推奨）で並べ替えない
+    assert ids == [f"R{i:02d}" for i in range(1, 38)]  # 区分（必須・推奨）で並べ替えない
 
 
 @pytest.mark.slow
