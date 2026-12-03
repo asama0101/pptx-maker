@@ -1,0 +1,62 @@
+<!-- 用途: ネットワークの層（コア・分配・アクセス）に、線の太さで帯域、線種で VLAN の系統を示す図。帯域の不足する区間だけを強調色で示す。
+     絵（pp-picture）は 1 枚の画像として PPTX に貼られ、PowerPoint では直せない。題・ヘッドメッセージ・チャートタイトル・注釈は編集できる文字。直すときは Claude に頼んで描き直す。
+     差し替える所: 層の数と機器の数・線の太さ（帯域に比例。12・8・4）・凡例の値（無ければ xx）・VLAN の線種・強調する区間（1 か所）とラベル・data-alt・題・ヘッドメッセージ・注釈。
+     守ること: 絵の中の色は sv-f-*・sv-s-* のクラスだけ。文字は 20px（15pt）以上。強調は帯域の不足する 1 区間だけ。VLAN の区別は線種で行い、色を足さない。機器・帯域・VLAN は素材のとおり（無ければ xx）。 -->
+<section class="slide" data-layout="diagram" data-type="layers-bandwidth">
+  <div class="pp-text" data-part="タイトル" data-role="title" style="top:36px;height:50px;font-size:37px">ネットワークの層と帯域</div>
+  <div class="pp-shape f-soft" style="left:64px;top:90px;width:1152px;height:92px"></div>
+  <div class="pp-text b" data-part="ヘッドメッセージ" data-role="lead" style="left:84px;top:98px;width:1112px;height:76px;font-size:27px;line-height:1.35">分配からコアへの上り帯域が不足し、片側の経路に負荷が集中している</div>
+  <div class="pp-text" data-part="チャートタイトル" data-role="body" style="left:64px;top:190px;width:1152px;height:30px;font-size:19px">層ごとの構成と帯域（線の太さが帯域、線種が VLAN）</div>
+  <div class="pp-picture" data-alt="コア・分配・アクセスの 3 層のネットワーク図。線の太さで帯域を表し、破線は別の VLAN を示す。分配とコアの間の 1 本の線だけが強調色で、輻輳していることを示している。" style="left:64px;top:224px;width:1152px;height:366px">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 366" font-size="20">
+      <defs>
+        <symbol id="i-router" viewBox="0 0 64 64">
+      <rect x="6" y="32" width="52" height="20" rx="4" class="sv-f-accent"/>
+      <path d="M18 32 V12 M46 32 V12" class="sv-f-none sv-s-accent" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="18" cy="10" r="4" class="sv-f-mid"/><circle cx="46" cy="10" r="4" class="sv-f-mid"/>
+      <circle cx="16" cy="42" r="3" class="sv-f-white"/><circle cx="28" cy="42" r="3" class="sv-f-white"/><circle cx="40" cy="42" r="3" class="sv-f-white"/>
+    </symbol>
+        <symbol id="i-switch" viewBox="0 0 64 64">
+      <rect x="4" y="22" width="56" height="24" rx="3" class="sv-f-accent"/>
+      <rect x="10" y="30" width="8" height="8" class="sv-f-white"/><rect x="21" y="30" width="8" height="8" class="sv-f-white"/>
+      <rect x="32" y="30" width="8" height="8" class="sv-f-white"/><rect x="43" y="30" width="8" height="8" class="sv-f-white"/>
+    </symbol>
+        <symbol id="i-alert" viewBox="0 0 64 64">
+      <path d="M32 6 L60 56 H4 Z" class="sv-f-emph" stroke-linejoin="round"/>
+      <rect x="29" y="22" width="6" height="18" rx="2" class="sv-f-white"/><circle cx="32" cy="47" r="3.5" class="sv-f-white"/>
+    </symbol>
+      </defs>
+      <!-- 層の帯 -->
+      <rect x="8" y="14" width="1136" height="96" rx="8" class="sv-f-soft"/>
+      <rect x="8" y="130" width="1136" height="96" rx="8" class="sv-f-soft"/>
+      <rect x="8" y="246" width="1136" height="96" rx="8" class="sv-f-soft"/>
+      <rect x="16" y="46" width="112" height="32" rx="6" class="sv-f-dark"/><text x="72" y="70" text-anchor="middle" font-weight="700" class="sv-f-white">コア</text>
+      <rect x="16" y="162" width="112" height="32" rx="6" class="sv-f-dark"/><text x="72" y="186" text-anchor="middle" font-weight="700" class="sv-f-white">分配</text>
+      <rect x="16" y="278" width="112" height="32" rx="6" class="sv-f-dark"/><text x="72" y="302" text-anchor="middle" font-weight="700" class="sv-f-white">アクセス</text>
+      <!-- 線（太さ = 帯域。実線 = VLAN A、破線 = VLAN B） -->
+      <path d="M476 62 H640" class="sv-f-none sv-s-accent" stroke-width="12"/>
+      <path d="M476 178 H640" class="sv-f-none sv-s-accent" stroke-width="8"/>
+      <path d="M448 90 V154" class="sv-f-none sv-s-accent" stroke-width="8"/>
+      <path d="M668 90 V154" class="sv-f-none sv-s-emph" stroke-width="8"/>
+      <path d="M448 206 L278 270" class="sv-f-none sv-s-accent" stroke-width="4"/>
+      <path d="M448 206 V270" class="sv-f-none sv-s-accent" stroke-width="4"/>
+      <path d="M668 206 V270" class="sv-f-none sv-s-accent" stroke-width="4"/>
+      <path d="M668 206 L838 270" class="sv-f-none sv-s-accent" stroke-width="4" stroke-dasharray="10 6"/>
+      <!-- 機器 -->
+      <use href="#i-router" x="420" y="34" width="56" height="56"/><use href="#i-router" x="640" y="34" width="56" height="56"/>
+      <use href="#i-switch" x="420" y="150" width="56" height="56"/><use href="#i-switch" x="640" y="150" width="56" height="56"/>
+      <use href="#i-switch" x="250" y="266" width="56" height="56"/><use href="#i-switch" x="420" y="266" width="56" height="56"/>
+      <use href="#i-switch" x="640" y="266" width="56" height="56"/><use href="#i-switch" x="810" y="266" width="56" height="56"/>
+      <use href="#i-alert" x="716" y="98" width="40" height="40"/>
+      <text x="764" y="126" font-weight="700" class="sv-f-emph">輻輳 xx %</text>
+      <!-- 凡例 -->
+      <text x="920" y="40" font-weight="700">線の太さ = 帯域</text>
+      <path d="M920 70 H980" class="sv-f-none sv-s-accent" stroke-width="12"/><text x="996" y="77">xx Gbps</text>
+      <path d="M920 110 H980" class="sv-f-none sv-s-accent" stroke-width="8"/><text x="996" y="117">xx Gbps</text>
+      <path d="M920 150 H980" class="sv-f-none sv-s-accent" stroke-width="4"/><text x="996" y="157">xx Gbps</text>
+      <path d="M920 200 H980" class="sv-f-none sv-s-accent" stroke-width="4"/><text x="996" y="207">VLAN A</text>
+      <path d="M920 240 H980" class="sv-f-none sv-s-accent" stroke-width="4" stroke-dasharray="10 6"/><text x="996" y="247">VLAN B</text>
+    </svg>
+  </div>
+  <div class="pp-text" data-part="注釈" data-note="注：強調は輻輳する 1 区間だけ。帯域・使用率は素材のとおり（無ければ xx）" data-role="caption" style="left:64px;top:598px;width:1152px;height:48px;font-size:16px">注: 線の太さは帯域に比例、線種は VLAN の系統。帯域・使用率は素材のとおり（無ければ xx）<br>→ 輻輳する区間の帯域を増やすか、経路を分散させる</div>
+</section>

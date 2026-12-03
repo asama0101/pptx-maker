@@ -22,6 +22,8 @@ SAMPLE_NAMES = [
     "proportion-bar",
     "impact-timeline",
     "payback-curve",
+    "layers-bandwidth",
+    "path-overlay",
 ]
 
 slow = pytest.mark.slow
