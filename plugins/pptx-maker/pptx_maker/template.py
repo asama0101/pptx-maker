@@ -159,7 +159,9 @@ def _pick(prs, name_re, pred=None, skip=None):
 def _fixed_shapes(layout) -> tuple[Rect, ...]:
     """本文レイアウトとマスターにある、プレースホルダーでない図形（ロゴ・帯など）。全面の背景と面積 0 の線は除く。"""
     out = []
-    for shapes in (layout.shapes, layout.slide_master.shapes):
+    # showMasterSp="0"（背景のグラフィックを隠す）のレイアウトでは、マスターの図形は見えない
+    hides_master = layout._element.get("showMasterSp") == "0"
+    for shapes in (layout.shapes, () if hides_master else layout.slide_master.shapes):
         for sh in shapes:
             if sh.is_placeholder or None in (sh.left, sh.top, sh.width, sh.height):
                 continue

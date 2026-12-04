@@ -418,6 +418,14 @@ def _apply(work: Path, p: Plan) -> dict:
     }
 
 
+def _copy(src: Path, dst: Path) -> None:
+    """ファイルもフォルダも写す（`slides/old/` のような下書きのフォルダで失敗しないように）。"""
+    if src.is_dir():
+        shutil.copytree(src, dst)
+    else:
+        shutil.copy2(src, dst)
+
+
 def _rebuild_slides(src: Path, p: Plan) -> None:
     """`slides/` を、番号を付け替えた断片（削除するページの分は除く）で作り直す。断片でないファイルはそのまま残す。"""
     tmp = src.with_name(src.name + ".reslide")
@@ -426,7 +434,7 @@ def _rebuild_slides(src: Path, p: Plan) -> None:
     for f in sorted(src.iterdir()):
         m = _FILE.fullmatch(f.name)
         if not m:
-            shutil.copy2(f, tmp / f.name)
+            _copy(f, tmp / f.name)
         elif m.group(1) in p.mapping:
             shutil.copy2(f, tmp / (p.mapping[m.group(1)] + f.name[2:]))
     try:
@@ -446,7 +454,7 @@ def _rebuild_choices(src: Path, new_choices: dict[str, dict]) -> None:
     if src.is_dir():
         for f in sorted(src.iterdir()):
             if not (f.suffix == ".json" and _NN.fullmatch(f.stem)):
-                shutil.copy2(f, tmp / f.name)
+                _copy(f, tmp / f.name)
     for new, data in new_choices.items():
         paths.write_json(tmp / f"{new}.json", data)
     try:

@@ -252,3 +252,16 @@ def test_divider_スライドは本文レイアウトで作る(tmp_path, capsys,
     rc, out, err = run(capsys, "build", str(base))
     assert rc == 0, out + err
     assert [s.slide_layout.name for s in Presentation(str(base.parent.parent / "demo.pptx")).slides] == ["本文"]
+
+
+def test_背景のグラフィックを隠すレイアウトでは_マスターの図形を禁止域に入れない(tmp_path):
+    from pptx.util import Emu
+
+    path = make_template(tmp_path / "t.pptx", NAMES)
+    prs = Presentation(str(path))
+    tree = prs.slide_master.shapes._spTree
+    tree.add_autoshape(99, "logo", "rect", Emu(11000000), Emu(6200000), Emu(900000), Emu(400000))  # 右下のロゴ
+    prs.slide_layouts[0]._element.set("showMasterSp", "0")  # 表紙は、マスターの図形を隠す
+    prs.save(str(path))
+    info = template.analyze(path)
+    assert len(template.keepout_for(info, info.cover)) < len(info.keepout)

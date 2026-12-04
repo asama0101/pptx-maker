@@ -60,11 +60,11 @@ def test_番号の数え方が_Python_と一致する(page):
         (PKG / "assets" / "sample").rglob("*.html")
     )
     assert files
-    js = "h => __rvEdit.parts(h).map(p => [p.kind, p.nested, p.fixed, p.texts.length])"
+    js = "h => __rvEdit.parts(h).map(p => [p.kind, p.texts.length])"
     for f in files:
         raw = f.read_text(encoding="utf-8")
         for text in (raw, svgids.uniquify(raw, "s01r1-")):
-            want = [[p.kind, p.nested, p.fixed, len(p.texts)] for p in fragedit.parts(text)]
+            want = [[p.kind, len(p.texts)] for p in fragedit.parts(text)]
             assert page.evaluate(js, text) == want, f.name
     assert page.errors == []
 

@@ -17,8 +17,6 @@ def test_parts_文書順に番号を振る():
     ps = parts(FRAG)
     assert [p.kind for p in ps] == ["text", "text", "shape", "text", "line", "text"]
     assert [p.index for p in ps] == [0, 1, 2, 3, 4, 5]
-    assert [p.nested for p in ps] == [False, False, False, True, False, False]
-    assert [p.fixed for p in ps] == [True, False, False, False, False, True]
     assert len(ps[1].texts) == 2
     assert len(ps[2].texts) == 0
     assert len(ps[3].texts) == 1
@@ -95,3 +93,9 @@ def test_開始タグの属性に大なりや単一引用符や大文字の_STYL
     html = '<div class="pp-text" data-note="a>b" STYLE=\'left:1px;top:2px;width:3px;height:4px\'>x</div>'
     assert len(parts(html)) == 1
     assert apply(html, {0: {"text": ["y"]}}) == html.replace(">x<", ">y<")
+
+
+def test_parts_nbsp_だけの断片は空白として数えない_JS_の_trim_と同じ():
+    html = '<div class="pp-text"><span>120</span>&nbsp;<span>億円</span></div>'
+    (part,) = parts(html)
+    assert len(part.texts) == 2  # ブラウザは NBSP を trim で落とすので、ページは 2 件で送る

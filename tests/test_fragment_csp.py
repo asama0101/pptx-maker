@@ -120,7 +120,7 @@ def test_component_samples_are_safe(f):
 
 def test_review_page_has_csp(tmp_path):
     html = review_page.build(_work(tmp_path)).read_text(encoding="utf-8")
-    assert html.startswith(paths.CSP_REVIEW)
+    assert html.startswith("<!doctype html>\n" + paths.CSP_REVIEW)
     assert "connect-src 'none'" in html
     assert "img-src data:;" in html
 

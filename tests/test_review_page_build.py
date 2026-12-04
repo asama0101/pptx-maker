@@ -204,3 +204,9 @@ def test_html_comment_open_is_neutralized_in_embedded_data(tmp_path):
     raw = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S).group(1)
     assert "<!--" not in raw
     assert _page_data(html)[0][1]["R1"] == "<div><!--<b>x</div>"
+
+
+def test_ページは_doctype_で標準モードになる(tmp_path):
+    """単位のない長さ（left:64）が、ページでは効いて final.html では効かない食い違いを防ぐ。"""
+    html = review_page.build(_work(tmp_path)).read_text(encoding="utf-8")
+    assert html.lstrip().lower().startswith("<!doctype html>")

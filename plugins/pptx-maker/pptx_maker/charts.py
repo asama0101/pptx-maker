@@ -45,7 +45,7 @@ def _check_axis(axis):
 
 
 def validate(spec) -> list[str]:
-    """グラフ指定の問題を文にして返す（空なら正常）。check_model と add_chart が使う。"""
+    """グラフ指定の問題を文にして返す（空なら正常）。add_chart が使う。"""
     if not isinstance(spec, dict):
         return ["グラフの指定（data-chart）がオブジェクトではありません"]
     if spec.get("_error"):
@@ -273,8 +273,9 @@ def add_chart(slide, el, palette, scale: float = 1.0):
     value_axis.tick_labels.font.size = Pt(chart_pt(scale))
     value_axis.tick_labels.number_format = _axis_fmt(fmt)  # 目盛の桁区切りをラベルと揃える（30000 → 30,000）
     value_axis.tick_labels.number_format_is_linked = False
-    axis = spec.get("axis") or {}  # 小グラフを並べるときは、軸の最小・最大・目盛を全パネルで揃える
-    _check_axis(axis)
+    axis = (
+        spec.get("axis") or {}
+    )  # 小グラフを並べるときは、軸の最小・最大・目盛を全パネルで揃える（検査は validate で済み）
     if "min" in axis:
         value_axis.minimum_scale = axis["min"]
     if "max" in axis:

@@ -8,6 +8,7 @@
 
 import html
 from dataclasses import dataclass
+from html import unescape as _unescape
 from html.parser import HTMLParser
 
 _KINDS = ("text", "shape", "line", "image", "table", "chart", "picture")
@@ -22,8 +23,6 @@ _GONE = "位置・大きさの編集は廃止しました。文言だけを渡�
 class Part:
     index: int
     kind: str
-    nested: bool
-    fixed: bool
     texts: tuple[tuple[int, int], ...]
 
 
@@ -57,8 +56,6 @@ class _Scanner(HTMLParser):
             self.recs.append(
                 {
                     "kind": kinds[0],
-                    "nested": self._owner() is not None,
-                    "fixed": "data-chrome" in names or "data-ph" in names,
                     "pieces": [],
                 }
             )
@@ -113,9 +110,8 @@ def parts(html: str) -> list[Part]:
         Part(
             index=i,
             kind=r["kind"],
-            nested=r["nested"],
-            fixed=r["fixed"],
-            texts=tuple((s, e) for s, e in r["pieces"] if html[s:e].strip()),
+            # ブラウザは文字参照を戻した文字を trim する（NBSP も落ちる）。ページの数え方と同じにする
+            texts=tuple((s, e) for s, e in r["pieces"] if _unescape(html[s:e]).strip()),
         )
         for i, r in enumerate(sc.recs)
     ]
