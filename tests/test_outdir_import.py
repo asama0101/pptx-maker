@@ -42,7 +42,7 @@ def test_outdir_がなければ_template_json_も出力も変わらない(tmp_pa
     before = (work / "template.json").read_text(encoding="utf-8")
     code, out, _ = _run(work, _import(work, tmp_path), capsys)
     assert code == 0
-    assert json.loads(out) == {"comments": []}
+    assert json.loads(out) == {}
     assert (work / "template.json").read_text(encoding="utf-8") == before
     assert "out_dir" not in paths.read_cfg(work)
 

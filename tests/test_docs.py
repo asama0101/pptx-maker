@@ -268,9 +268,9 @@ def test_requirements_は_固定の版で書かれている(line):
 
 @pytest.mark.parametrize(
     "word",
-    ["pp-picture", "NN-R1.html", "review-page", "コメント", "PowerPoint で直せない", "xx"],
+    ["pp-picture", "NN-R1.html", "review-page", "チャット", "PowerPoint で直せない", "xx"],
 )
-def test_create_に絵を描いて見せてコメントで直す手順の語が書いてある(word):
+def test_create_に絵を描いて見せてチャットで直す手順の語が書いてある(word):
     assert word in skill_text("create")
 
 
@@ -327,11 +327,51 @@ def test_development_は_cli_のコマンドを網羅している():
     assert missing == []
 
 
-def test_create_はコメントで直したページの印を_choices_resolve_で戻す():
+def test_create_はチャットで直したページの印を_choices_resolve_で戻す():
     t = skill_text("create")
     assert "choices-resolve" in t
     assert "`pick` は残る" in t
     assert "`review-page` をやり直す" in t
+
+
+def test_コメント欄を前提にした記述が文書に残らない():
+    files = [
+        PKG / "skills" / "create" / "SKILL.md",
+        PKG / "skills" / "edit" / "SKILL.md",
+        PKG / "references" / "review-flow.md",
+        REPO / "README.md",
+        REPO / "docs" / "usage.md",
+        REPO / "CLAUDE.md",
+    ]
+    words = ("コメント欄", "コメントあり", "コメント未反映", "comments")
+    found = {f.name: w for f in files for w in words if w in read(f)}
+    assert found == {}
+
+
+def test_review_flow_の渡す_JSON_の例は取り込みが受け付ける形():
+    from pptx_maker import choices
+
+    t = read(PKG / "references" / "review-flow.md")
+    example = json.loads(re.search(r"```json\n(\{\"pptx-maker-review\".*?)\n```", t, re.S).group(1))
+    assert all("comment" not in page for page in example["pages"].values())
+    assert example["check"] == choices.checksum(example["pages"])  # 例の検査値も、そのまま通る値にする
+
+
+def test_廃止したコメントでの直し方を案内する文言が残らない():
+    files = [
+        PKG / ".claude-plugin" / "plugin.json",
+        REPO / "docs" / "images" / "overview.svg",
+        REPO / "README.md",
+        PKG / "references" / "review-flow.md",
+    ]
+    words = ("コメントで", "このルールで直して")  # overview.svg は「コメントで」と「直し」を 2 行に分けて書いていた
+    assert {f.name: w for f in files for w in words if w in read(f)} == {}
+
+
+def test_review_flow_にチャットでの修正の節がある():
+    t = read(PKG / "references" / "review-flow.md")
+    assert "## チャットでの修正" in t
+    assert "## コメントの修正ループ" not in t
 
 
 def test_create_は貼り付けの誤りを貼り直してもらう():

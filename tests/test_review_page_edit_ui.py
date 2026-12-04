@@ -87,7 +87,7 @@ def _retype(pg, sel, text):
     pg.locator(sel).dblclick()
     pg.keyboard.press("Control+a")
     pg.keyboard.type(text)
-    pg.click("#pg-01 .rvta")  # フォーカスを外す
+    pg.click("#pg-01 .rv-chat-hint")  # フォーカスを外す
 
 
 def test_部品を押しても選択の印もハンドルも出ない(page):
@@ -124,7 +124,7 @@ def test_少しずれたダブルクリックでも文言が直り位置は変�
     page.locator(sel).dblclick(position={"x": 5, "y": 5})
     page.keyboard.press("Control+Home")
     page.keyboard.type("直し")
-    page.click("#pg-01 .rvta")
+    page.click("#pg-01 .rv-chat-hint")
     items = _items(page)
     assert len(items) == 1
     (item,) = items.values()
@@ -139,7 +139,7 @@ def test_ダブルクリックで文言を直し確定する(page):
     page.locator(TITLE).dblclick()
     page.keyboard.press("Control+a")
     page.keyboard.type("新しい題")
-    page.click("#pg-01 .rvta")  # フォーカスを外す
+    page.click("#pg-01 .rv-chat-hint")  # フォーカスを外す
     assert _items(page) == {"0": {"text": ["新しい題"]}}
     assert page.locator(TITLE).text_content() == "新しい題"
     assert page.errors == []
@@ -150,7 +150,7 @@ def test_構造が変わる編集は取り消し_理由を目立たせる(page):
     page.locator(BODY).dblclick()
     page.keyboard.press("Control+a")  # 2 行の本文を全部置き換えると、改行（構造）が変わる
     page.keyboard.type("x")
-    page.click("#pg-01 .rvta")
+    page.click("#pg-01 .rv-chat-hint")
     assert _items(page) == {}
     assert page.locator(BODY).inner_html() == "本文 A2<br>本文 B"
     note = page.locator("#pg-01 .rv-edit-note")
@@ -178,7 +178,7 @@ def test_全部消して確定すると元の文言に戻り理由が出る(page
     page.locator(TITLE).dblclick()
     page.keyboard.press("Control+a")
     page.keyboard.press("Delete")
-    page.click("#pg-01 .rvta")
+    page.click("#pg-01 .rv-chat-hint")
     assert _items(page) == {}
     assert page.locator(TITLE).text_content() == "題"
     note = page.locator("#pg-01 .rv-edit-note")

@@ -170,7 +170,7 @@ def full(work) -> Path:
     d = work / "choices"
     d.mkdir()
     for nn in cands:
-        page = {"at": "2026-12-04T00:00:00+00:00", "comment": "", "pick": "R1", "status": "approved"}
+        page = {"at": "2026-12-04T00:00:00+00:00", "pick": "R1", "status": "approved"}
         page["frag"] = choices.fragment_hash(cands[nn]["R1"])
         (d / f"{nn}.json").write_text(json.dumps(page), encoding="utf-8")
     ok = {"status": "ok", "message": ""}

@@ -119,7 +119,8 @@ def test_chart_is_drawn_with_theme_colors(page):
 def test_cards_nav_and_titles(page):
     pg, _ = page
     assert pg.evaluate("[...document.querySelectorAll('section.rvpg')].map(s => s.id)") == ["pg-01", "pg-02", "pg-03"]
-    assert pg.evaluate("document.querySelectorAll('section.rvpg textarea').length") == 3  # コメント欄はページごと
+    assert pg.evaluate("document.querySelectorAll('section.rvpg textarea').length") == 0  # コメント欄はない
+    assert pg.evaluate("document.querySelectorAll('section.rvpg .rv-chat-hint').length") == 3  # 案内はページごと
     assert pg.evaluate("[...document.querySelectorAll('#nav a')].map(a => a.getAttribute('href'))") == [
         "#pg-01",
         "#pg-02",
@@ -179,30 +180,16 @@ def test_repick_on_approved_page_needs_approval_again(page):
     assert pg.is_enabled("#pg-03 button[data-act='approve']")
 
 
-def test_comment_blocks_approval_and_unapproves(page):
-    pg, _ = page
-    pg.click("#pg-03 .rvthumb[data-k='R1']")
-    pg.click("#pg-03 button[data-act='approve']")
-    pg.fill("#pg-03 textarea", "色を落としてください")
-    assert pg.text_content("#pg-03 .rvbd") == "コメントあり"
-    assert pg.text_content("#nav a[href='#pg-03'] em") == "コメントあり"
-    assert pg.is_disabled("#pg-03 button[data-act='approve']")
-    assert pg.is_hidden("#pg-03 button[data-act='undo']")
-    pg.fill("#pg-03 textarea", "  ")  # 空白だけならコメントなし
-    assert pg.is_enabled("#pg-03 button[data-act='approve']")
-
-
-def test_share_copies_choices_and_comments(page):
+def test_share_copies_choices(page):
     pg, _ = page
     pg.click("#pg-01 .rvthumb[data-k='R1']")
     pg.click("#pg-01 button[data-act='approve']")
     pg.click("#pg-03 .rvthumb[data-k='R2']")
-    pg.fill("#pg-03 textarea", " 直す ")
     data = _share(pg)
     assert data["pptx-maker-review"] == 1
     assert data["pages"] == {
-        "01": {"pick": "R1", "status": "approved", "comment": "", "fr": data["pages"]["01"]["fr"]},
-        "03": {"pick": "R2", "status": "saved", "comment": "直す"},
+        "01": {"pick": "R1", "status": "approved", "fr": data["pages"]["01"]["fr"]},
+        "03": {"pick": "R2", "status": "saved"},
     }
     assert data["pages"]["01"]["fr"] == choices.fragment_hash(candidates.collect(pg.work)["01"]["R1"])
     assert "コピーしました" in pg.text_content("#st")
@@ -241,8 +228,8 @@ def test_opens_with_state_from_choices_files(tmp_path):
     from playwright.sync_api import sync_playwright
 
     state = {
-        "01": {"pick": "R2", "status": "approved", "comment": ""},
-        "03": {"pick": "R2", "status": "saved", "comment": "直す"},
+        "01": {"pick": "R2", "status": "approved"},
+        "03": {"pick": "R2", "status": "saved"},
     }
     with sync_playwright() as p:
         pg, errors = _open(p, tmp_path, "", _slides(), state)
@@ -250,8 +237,7 @@ def test_opens_with_state_from_choices_files(tmp_path):
         assert pg.text_content("#ptxt") == "承認 1/3　未承認 2"
         assert pg.text_content("#pg-01 .rvbd") == "承認済み"
         assert pg.get_attribute("#pg-01 .rvbig .rvf", "data-k") == "R2"
-        assert pg.text_content("#pg-03 .rvbd") == "コメントあり"
-        assert pg.input_value("#pg-03 textarea") == "直す"
+        assert pg.text_content("#pg-03 .rvbd") == "選択中（未承認）"
         assert pg.text_content("#pg-02 .rvbd") == "未承認"
 
 
@@ -266,7 +252,7 @@ def test_pick_that_no_longer_exists_is_ignored(tmp_path):
 
 
 def test_text_from_fragments_and_choices_is_never_interpreted_as_html(tmp_path):
-    """断片の題・data-variant の特徴、choices/ の値（コメント）を、HTML として解釈しない。"""
+    """断片の題・data-variant の特徴を、HTML として解釈しない。"""
     text = (COMP / "layouts" / "text.html").read_text(encoding="utf-8")
     slides = {
         "01-R1.html": f'<section class="slide" data-variant="自由設計｜{EVIL_TEXT}">'
@@ -276,11 +262,10 @@ def test_text_from_fragments_and_choices_is_never_interpreted_as_html(tmp_path):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        pg, errors = _open(p, tmp_path, "", slides, {"01": {"pick": "R1", "status": "saved", "comment": EVIL}})
+        pg, errors = _open(p, tmp_path, "", slides, {"01": {"pick": "R1", "status": "saved"}})
         pg.wait_for_timeout(200)  # 解釈されていれば、画像の読み込みの失敗（onerror）がここまでに起きる
         assert EVIL[:20] in pg.text_content("#pg-01 h2")
         assert EVIL[:20] in pg.text_content("#pg-01 .rvthumb[data-k='R1'] small")
-        assert pg.input_value("#pg-01 textarea") == EVIL
         assert pg.evaluate("document.querySelectorAll('#evil, img[src=x]').length") == 0
         assert pg.evaluate("window.__xss") is None
         assert errors == []
@@ -304,26 +289,24 @@ def test_html_comment_open_in_fragment_does_not_break_page(tmp_path):
 
 
 def test_copied_json_is_accepted_by_choices_import(page):
-    """ブラウザが作る JSON（日本語のコメント・記号つき）を、Python 側の検査値と指紋が受け入れる。"""
+    """ブラウザが作る JSON を、Python 側の検査値と指紋が受け入れる。"""
     pg, _ = page
     pg.click("#pg-01 .rvthumb[data-k='R1']")
     pg.click("#pg-01 button[data-act='approve']")
     pg.click("#pg-03 .rvthumb[data-k='R2']")
-    pg.fill("#pg-03 textarea", '色を落として、"強調" は 1 つに。\n2 行目 \\ 𠮷 😀 <b>')
     pg.click("#share")
     pg.wait_for_function("document.getElementById('st').textContent !== ''")
     text = pg.evaluate("window.__copied")
-    assert choices.import_text(pg.work, text) == [
-        {"slide": "03", "comment": '色を落として、"強調" は 1 つに。\n2 行目 \\ 𠮷 😀 <b>'}
-    ]
+    assert choices.import_text(pg.work, text) is None
     assert choices.load(pg.work)["01"]["status"] == "approved"
+    assert "comment" not in json.loads((pg.work / "choices" / "03.json").read_text(encoding="utf-8"))
 
 
 def test_page_from_before_rebuild_is_rejected(page):
     """Claude が作り直したあとに、開きっぱなしの古いページから渡された内容は取り込まない。"""
     pg, _ = page
     pg.click("#pg-03 .rvthumb[data-k='R1']")
-    pg.fill("#pg-03 textarea", "直して")
+    pg.click("#pg-03 button[data-act='approve']")
     pg.click("#share")
     pg.wait_for_function("document.getElementById('st').textContent !== ''")
     old = pg.evaluate("window.__copied")
@@ -378,17 +361,14 @@ def test_edited_fragment_turns_restored_approval_into_saved(page):
 
 
 def test_state_survives_reload(page):
-    """誤って開き直しても、選択・承認・コメントが戻る（このブラウザに自動保存される）。"""
+    """誤って開き直しても、選択・承認が戻る（このブラウザに自動保存される）。"""
     pg, _ = page
     pg.click("#pg-01 .rvthumb[data-k='R2']")
     pg.click("#pg-01 button[data-act='approve']")
-    pg.fill("#pg-03 textarea", "直す")
     pg.reload()
     pg.wait_for_function("document.querySelectorAll('.rvh').length === 9")
     assert pg.text_content("#pg-01 .rvbd") == "承認済み"
     assert pg.get_attribute("#pg-01 .rvbig .rvf", "data-k") == "R2"
-    assert pg.input_value("#pg-03 textarea") == "直す"
-    assert pg.text_content("#pg-03 .rvbd") == "コメントあり"
 
 
 def test_saved_state_is_not_used_after_the_page_is_rebuilt(tmp_path):
@@ -396,13 +376,13 @@ def test_saved_state_is_not_used_after_the_page_is_rebuilt(tmp_path):
 
     with sync_playwright() as p:
         pg, _ = _open(p, tmp_path, "", _slides())
-        pg.fill("#pg-03 textarea", "直す")
+        pg.click("#pg-03 .rvthumb[data-k='R2']")
         review_page.build(pg.work)  # 作り直し（choices/ が変わらなければ同じ指紋なので、変えてから）
         choices.import_text(pg.work, copied(pg.work, {"02": {"pick": "R1", "status": "saved", "comment": ""}}))
         review_page.build(pg.work)
         pg.reload()
         pg.wait_for_function("document.querySelectorAll('.rvh').length === 9")
-        assert pg.input_value("#pg-03 textarea") == ""
+        assert pg.text_content("#pg-03 .rvbd") == "未承認"  # 作り直す前の選択は使わない
         assert pg.text_content("#pg-02 .rvbd") == "選択中（未承認）"
 
 
@@ -434,32 +414,14 @@ def test_broken_chart_in_one_variant_does_not_stop_the_page(tmp_path):
         assert _share(pg)["pptx-maker-review"] == 1
 
 
-def test_clearing_a_comment_on_a_page_without_pick_is_shared(tmp_path):
-    """案を選ばずに書いたコメントを消したとき、消したことが渡る（古いコメントが choices/ に残らない）。"""
-    from playwright.sync_api import sync_playwright
-
-    state = {"01": {"pick": None, "status": "saved", "comment": "直したい"}}
-    with sync_playwright() as p:
-        pg, _ = _open(p, tmp_path, "", _slides(), state)
-        pg.wait_for_function("document.querySelectorAll('.rvh').length === 9")
-        pg.fill("#pg-01 textarea", "")
-        shared = _share(pg)
-        assert shared["pages"]["01"] == {"pick": None, "status": "saved", "comment": ""}
-        work = pg.work
-    choices.import_text(work, json.dumps(shared))
-    assert choices.load(work)["01"]["comment"] == ""
-
-
 def test_渡すと_handoff_がコピーと同じ文字列になり_取り込める(page):
     pg, _ = page
     pg.click("#pg-03 .rvthumb[data-k='R2']")
-    pg.fill("#pg-03 textarea", '色を落として、"強調" は 1 つに。\n2 行目 \\ 𠮷 😀 <b>')
     pg.click("#share")
     pg.wait_for_function("document.getElementById('st').textContent !== ''")
     assert pg.evaluate("window.__handoff") == pg.evaluate("window.__copied")
-    assert choices.import_text(pg.work, pg.evaluate("window.__handoff")) == [
-        {"slide": "03", "comment": '色を落として、"強調" は 1 つに。\n2 行目 \\ 𠮷 😀 <b>'}
-    ]
+    assert choices.import_text(pg.work, pg.evaluate("window.__handoff")) is None
+    assert choices.load(pg.work)["03"] == {"pick": "R2", "status": "saved"}
 
 
 @pytest.mark.parametrize("page", [CLIP_FAIL], indirect=True, ids=["コピー失敗"])
@@ -485,7 +447,7 @@ def test_続けて_2_回押すと_2_回目の内容になる(page):
 def test_古いページの_handoff_は取り込まれず何も書かれない(page):
     pg, _ = page
     pg.click("#pg-03 .rvthumb[data-k='R1']")
-    pg.fill("#pg-03 textarea", "直して")
+    pg.click("#pg-03 button[data-act='approve']")
     pg.click("#share")
     old = pg.evaluate("window.__handoff")
     assert old is not None

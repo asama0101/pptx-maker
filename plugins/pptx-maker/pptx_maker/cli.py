@@ -455,7 +455,7 @@ def cmd_choices_import(args) -> int:
                     rulebook.clear_reviews(work, page=nn)
 
         edited: list[dict] = []
-        commented = choices.import_text(
+        choices.import_text(
             work,
             text,
             valid,
@@ -471,7 +471,6 @@ def cmd_choices_import(args) -> int:
         if reslided is not None:  # import_text の結果は古い番号。新しい番号に付け替える（削除したページの分は除く）
             new = {r["from"]: r["to"] for r in reslided["renamed"]}
             gone = set(reslided["deleted"])
-            commented = [{**c, "slide": new.get(c["slide"], c["slide"])} for c in commented if c["slide"] not in gone]
             edited = [{**e, "slide": new.get(e["slide"], e["slide"])} for e in edited if e["slide"] not in gone]
     except (OSError, ValueError) as e:
         if undo is not None:
@@ -488,7 +487,6 @@ def cmd_choices_import(args) -> int:
     print(
         json.dumps(
             {
-                "comments": commented,
                 **({"slides": reslided} if reslided else {}),
                 **({"color": color} if color else {}),
                 **({"outdir": outdir} if outdir else {}),
@@ -522,8 +520,16 @@ def cmd_choices_resolve(args) -> int:
     if code := _no_cfg(work):
         return code
     try:
+        no_frag = [
+            nn
+            for nn in args.slides
+            if not (re.fullmatch(r"\d{2}", nn) and any((work / "slides").glob(f"{nn}-R*.html")))
+        ]
+        if no_frag:
+            raise ValueError("断片（slides/NN-R*.html）がないスライド: " + ", ".join(no_frag))
         rulebook.read_reviews(work)  # 判定の記録が壊れていれば、選択を書き換える前に止める
-        for nn in choices.resolve(work, args.slides):
+        choices.resolve(work, args.slides)  # 承認を外す。選択結果のないページは飛ばす
+        for nn in args.slides:
             rulebook.clear_reviews(work, page=nn)  # 断片を直したので、そのページの AI 判定は古い。判定し直す
     except ValueError as e:
         print(f"エラー: {e}", file=sys.stderr)
@@ -751,7 +757,7 @@ def main(argv: list[str]) -> int:
     p.set_defaults(fn=cmd_slides_apply)
     p = sub.add_parser(
         "choices-resolve",
-        help="コメントに応えたページのコメントを消し、承認済みなら未承認に戻す（そのページの AI 判定の記録も消す）",
+        help="断片を直したページの承認を外し（pick は残す）、そのページの AI 判定の記録を消す",
     )
     p.add_argument("workdir")
     p.add_argument("slides", nargs="+", help="スライド番号（2 桁）")

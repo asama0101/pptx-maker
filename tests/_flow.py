@@ -24,7 +24,7 @@ def write_choices(base: Path, picks: dict[str, str], work: Path | None = None) -
     d = Path(base) / "choices"
     d.mkdir(parents=True, exist_ok=True)
     for nn, pick in picks.items():
-        data = {"at": "2026-11-08T00:00:00.000Z", "comment": "", "pick": pick, "status": "approved"}
+        data = {"at": "2026-11-08T00:00:00.000Z", "pick": pick, "status": "approved"}
         if nn in cands:
             data["frag"] = choices.fragment_hash(cands[nn][pick])
         (d / f"{nn}.json").write_text(json.dumps(data), encoding="utf-8")

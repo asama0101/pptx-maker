@@ -17,8 +17,8 @@
 <text x="400" y="114" text-anchor="middle" font-size="13" fill="#222222">1 スライドに 2〜4 案</text>
 <text x="400" y="134" text-anchor="middle" font-size="13" fill="#222222">（レイアウトの違う案）</text>
 <rect x="310" y="158" width="180" height="56" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
-<text x="400" y="182" text-anchor="middle" font-size="13" fill="#222222">案を選び、コメントで</text>
-<text x="400" y="202" text-anchor="middle" font-size="13" fill="#222222">直し、承認する</text>
+<text x="400" y="182" text-anchor="middle" font-size="13" fill="#222222">案を選び、直したい点は</text>
+<text x="400" y="202" text-anchor="middle" font-size="13" fill="#222222">チャットで伝え、承認する</text>
 <rect x="310" y="226" width="180" height="56" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <text x="400" y="250" text-anchor="middle" font-size="13" fill="#222222">鉄板ルール 37 件の</text>
 <text x="400" y="270" text-anchor="middle" font-size="13" fill="#222222">検査結果を確かめる</text>

@@ -174,7 +174,7 @@ def test_vertical_tab_lists_heads_and_closing(page):
 
 
 @pytest.mark.slow
-def test_badges_and_page_rules_fix_button_adds_comment_only(page):
+def test_ルールの依頼文コピーボタンはクリップボードに入れ状態を変えない(page):
     badges = page.text_content("#pg-02 .rvthumb[data-k='R1'] .rv-badges")
     assert "グラフ" in badges
     assert "ルール" in badges
@@ -182,33 +182,63 @@ def test_badges_and_page_rules_fix_button_adds_comment_only(page):
     assert box.get_attribute("open") is not None  # 注意（NG・注意）があるページは、最初から開く
     assert "NG 1" in box.locator("summary").text_content()
     before = _share(page)
+    assert page.locator("#pg-02 .rv-prules tr[data-rule='R12'] button").text_content() == "依頼文をコピー"
     page.click("#pg-02 .rv-prules tr[data-rule='R12'] button")
-    ta = page.input_value("#pg-02 textarea")
-    assert ta.startswith("R12（現在位置の表示）: ")
-    assert ta.endswith("直してください")
+    assert page.locator("#pg-02 .rv-prules tr[data-rule='R12'] button").text_content() == "コピーしました"
+    text = page.evaluate("window.__copied")
+    assert text.startswith("S02 の R12（現在位置の表示）: ")
+    assert text.endswith("直してください")
     after = _share(page)
-    assert after.keys() == before.keys()
-    assert after["base"] == before["base"]
-    assert after["pages"]["02"]["comment"] == ta  # 形式は同じ。コメント欄に文字が入るだけ
-    assert after["pages"]["03"] == before["pages"]["03"]
-    assert {k: v for k, v in before["pages"]["03"].items() if k != "fr"} == {
-        "pick": "R1",
-        "status": "approved",
-        "comment": "",
-    }
-    assert page.is_disabled("#pg-02 button[data-act='approve']")  # コメントがあると承認できない
+    assert after == before  # 押しても、選択・承認・渡す内容は変わらない
+    assert "comment" not in after["pages"]["03"]
+    assert {k: v for k, v in before["pages"]["03"].items() if k != "fr"} == {"pick": "R1", "status": "approved"}
     assert after["check"] == choices.checksum(after["pages"])  # 取り込みが受け付ける検査値
+
+
+@pytest.mark.slow
+def test_コピーに失敗したら読み取り専用の欄に依頼文を出す(page):
+    page.evaluate(
+        "Object.defineProperty(navigator, 'clipboard',"
+        " {configurable: true, value: {writeText: async () => { throw new Error('no'); }}})"
+    )
+    page.click("#pg-02 .rv-prules tr[data-rule='R12'] button")
+    box = page.locator("#pg-02 .rv-prules input[readonly]")
+    box.wait_for()
+    assert box.input_value().startswith("S02 の R12（現在位置の表示）: ")
+    assert box.input_value().endswith("直してください")
+
+
+@pytest.mark.slow
+def test_カードにコメント欄がなくチャットで伝える案内がある(page):
+    assert page.locator("#pg-02 .rvta").count() == 0
+    assert page.locator("#pg-02 textarea").count() == 0
+    hint = page.text_content("#pg-02 .rv-chat-hint")
+    assert "チャット" in hint
+    assert "S02" in hint
+
+
+@pytest.mark.slow
+def test_保存済みの古い状態を復元しても落ちない(page):
+    """更新前のページが localStorage に残した状態（comment つき）。選択は復元し、comment は捨てる。"""
+    key = "pptx-maker-review:" + _share(page)["base"]
+    page.evaluate(
+        "([k, v]) => localStorage.setItem(k, v)",
+        [key, json.dumps({"02": {"pick": "R2", "status": "saved", "comment": "古いコメント"}})],
+    )
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.rvh').length === 9")
+    assert page.get_attribute("#pg-02 .rvbig .rvf", "data-k") == "R2"
+    assert _share(page)["pages"]["02"] == {"pick": "R2", "status": "saved"}
+    assert page.errors == []
 
 
 @pytest.mark.slow
 def test_selection_survives_tab_switch(page):
     page.click("#pg-02 .rvthumb[data-k='R2']")
-    page.fill("#pg-02 textarea", "メモ")
     page.click("#rv-tab-rules")
     page.click("#rv-tab-pick")
     assert page.get_attribute("#pg-02 .rvbig .rvf", "data-k") == "R2"
-    assert page.input_value("#pg-02 textarea") == "メモ"
-    assert _share(page)["pages"]["02"] == {"pick": "R2", "status": "saved", "comment": "メモ"}
+    assert _share(page)["pages"]["02"] == {"pick": "R2", "status": "saved"}
 
 
 @pytest.mark.slow

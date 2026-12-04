@@ -117,7 +117,7 @@ def test_edits_なしの貼り付けは従来どおり(tmp_path, capsys):
 
     assert _run(work, tmp_path, {"01": _page(work, "saved")}) == 0
 
-    assert set(json.loads(capsys.readouterr().out)) == {"comments"}
+    assert json.loads(capsys.readouterr().out) == {}
 
 
 def test_edits_空の_items_は何もしない(tmp_path, capsys):

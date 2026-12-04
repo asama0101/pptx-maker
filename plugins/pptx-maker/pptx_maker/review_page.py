@@ -2,8 +2,8 @@
 
 ページごとに 1 枚のカード（`id="pg-NN"`）に、選んだ案を大きく、案が複数あれば縮小を並べる。案は Shadow DOM の中に
 1280x720 のまま入れて縮小して見せる（`theme.css` はページと各案の shadow root の両方に、`base.css` は shadow root に入れる。
-`:root` の変数はページから継承し、`.slide[data-layout=…]` の規則は shadow の中で効く）。選択・承認・コメントはページの
-中に持ち、「Claude に渡す」で `{"pptx-maker-review": 1, "pages": {"<NN>": {pick, status, comment}}[, "color": {name, accent, emphasis}]}` をコピーする
+`:root` の変数はページから継承し、`.slide[data-layout=…]` の規則は shadow の中で効く）。選択・承認はページの
+中に持ち、「Claude に渡す」で `{"pptx-maker-review": 1, "pages": {"<NN>": {pick, status}}[, "color": {name, accent, emphasis}]}` をコピーする
 （利用者がチャットに貼り、Claude が `choices-import` で `choices/<NN>.json` にする。`color` は配色セットを変えたときだけで、設計図の色になる）。開いたときの状態は、
 `choices/<NN>.json` から埋め込む（Claude が直したあとの作り直しで、選択と承認が残る）。"""
 
@@ -108,7 +108,8 @@ tr.rv-attn-row { background:var(--rv-attn-bg); }
 .rvlnk { background:none; border:0; color:var(--rv-mut); text-decoration:underline; padding:4px; }
 .rvmsg, .rvnote { font-size:13px; color:var(--rv-mut); }
 .rv-flash { font-weight:700; color:var(--rv-attn); background:var(--rv-attn-bg); padding:4px 8px; border-radius:4px; }
-.rvta { width:100%; box-sizing:border-box; font:inherit; color:inherit; background:var(--rv-bg); border:1px solid var(--rv-line); border-radius:6px; padding:8px 10px; resize:vertical; }
+.rv-chat-hint { font-size:13px; color:var(--rv-mut); margin:0 0 8px; }
+.rv-copy-text { width:100%; box-sizing:border-box; margin-top:4px; font:inherit; font-size:12px; }
 .rvtop .rvmsg { flex-basis:100%; margin:0; text-align:right; }
 .rvmsg:empty { display:none; }
 .rvout { width:100%; box-sizing:border-box; font:12px/1.4 monospace; height:7em; }
@@ -162,7 +163,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 <div id="rv">
   <header class="rvtop">
     <h1>スライド案の選択</h1>
-    <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、コメントがなく、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
+    <div class="rvprog"><div class="rvbar"><i id="bar"></i></div><span class="rvptxt" id="ptxt"></span><button class="rvbtn pri" type="button" id="share">Claude に渡す</button><button class="rvbtn" type="button" id="rv-bulk" title="案を選んであり、編集がないページを、まとめて承認します">選択済みを一括承認</button></div>
     <p class="rv-apnote" id="rv-approve-note">承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします</p>
     <p class="rv-apnote rv-local-note">このページは、開いたブラウザにだけ編集を保存します</p>
     <p class="rvmsg rv-sl-note" id="rv-sl-note" hidden>並びの変更あり。Claude に渡して取り込んでから承認してください</p>
@@ -185,7 +186,7 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
     </div>
   </header>
   <div class="rvintro" id="rv-intro">
-    <p>各ページで案を選び、直したい点があればコメント欄に書き、よければ「承認」を押してください。</p>
+    <p>各ページで案を選び、よければ「承認」を押してください。直したい点は、チャットでスライド番号とあわせて Claude に伝えてください。</p>
     <p>終わったら「Claude に渡す」を押して、コピーされた内容をチャットに貼り付けてください。<b>貼り付けたあとは、Claude が作り直したページを開き直してください</b>（古いページから渡した内容は、受け取れません）。</p>
   </div>
   <div class="rvA" id="rv-pick"><nav id="nav"></nav><main id="pages"></main></div>
@@ -260,7 +261,6 @@ PAGES.forEach(function (p) {
   S[p[0]] = {
     pick: had ? i.pick : (ks.length === 1 ? ks[0] : null),
     status: had && (i.status === "approved" || i.status === "saved") ? i.status : null,
-    comment: typeof i.comment === "string" ? i.comment : "",
     edits: {},
     fr: null
   };
@@ -272,10 +272,10 @@ try {
   var sv = JSON.parse(localStorage.getItem(KEY) || "null") || {};
   order.forEach(function (nn) {
     var x = sv[nn];
-    if (x && (x.pick === null || P[nn].keys.indexOf(x.pick) >= 0) && typeof x.comment === "string" && (x.status === "approved" || x.status === "saved" || x.status === null)) {
+    if (x && (x.pick === null || P[nn].keys.indexOf(x.pick) >= 0) && (x.status === "approved" || x.status === "saved" || x.status === null)) {
       var fr = x.pick === null ? null : (FR[nn] || {})[x.pick] || null;
       // 承認は、見た断片の指紋 fr が今の断片と同じときだけ復元する（断片が直されていたら saved に落とす）
-      S[nn] = {pick: x.pick, status: x.status === "approved" && x.fr !== fr ? "saved" : x.status, comment: x.comment, edits: cleanEdits(nn, x.edits), fr: x.status === "approved" && x.fr === fr ? fr : null};
+      S[nn] = {pick: x.pick, status: x.status === "approved" && x.fr !== fr ? "saved" : x.status, edits: cleanEdits(nn, x.edits), fr: x.status === "approved" && x.fr === fr ? fr : null};
     }
   });
 } catch (e) {}
@@ -437,7 +437,6 @@ function resetEdits(nn) {
 }
 function info(nn) {
   var s = S[nn];
-  if (s.comment.trim()) return {c: "sel", t: "コメントあり"};
   if (s.status === "approved") return {c: "ok", t: "承認済み"};
   if (s.pick && P[nn].keys.length > 1) return {c: "sel", t: "選択中（未承認）"};
   return {c: "", t: "未承認"};
@@ -483,7 +482,7 @@ function setBig(nn) {
   big.appendChild(frame(nn, shown(nn)));
   flush();
 }
-// 選び直し・コメントは承認をやり直しにする（承認は「今見えている案とコメントなし」への承認）
+// 選び直しは承認をやり直しにする（承認は「今見えている案」への承認）
 function touch(nn) { if (S[nn].status === "approved") { S[nn].status = "saved"; S[nn].fr = null; } $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; }
 function hasEdits(nn) { return Object.keys(S[nn].edits).length > 0; }
 function approveOne(nn) { if (!S[nn].pick) S[nn].pick = shown(nn); S[nn].status = "approved"; S[nn].fr = (FR[nn] || {})[S[nn].pick] || null; }
@@ -505,24 +504,23 @@ function syncSlideNote() {  // 並びの変更があるときの注意（帯・�
   var c = slidesChanged();
   $("rv-sl-note").hidden = !c;
   $("rv-bulk").disabled = c;
-  $("rv-bulk").title = c ? "並びの変更を取り込んでから承認してください" : "案を選んであり、コメントがなく、編集がないページを、まとめて承認します";
+  $("rv-bulk").title = c ? "並びの変更を取り込んでから承認してください" : "案を選んであり、編集がないページを、まとめて承認します";
   $("rv-sl-tabnote").hidden = !c || (curTab || "pick") === "pick";
 }
 syncs.push(syncSlideNote);
-function bulkApprove() {  // 案を選んであり、コメントが空で、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
+function bulkApprove() {  // 案を選んであり、編集がないページを承認する（承認が人の確認を兼ねる）。承認済みは変えない
   if (slidesChanged()) return;  // 並びの変更中は承認しない（押せなくしてあるうえでの二重の防御）
-  var done = [], why = {edits: [], comment: [], gate: [], nopick: []};
+  var done = [], why = {edits: [], gate: [], nopick: []};
   order.forEach(function (nn) {
     var s = S[nn];
     if (s.status === "approved") return;
     if (!s.pick) why.nopick.push(nn);
     else if (hasEdits(nn)) why.edits.push(nn);
-    else if (s.comment.trim()) why.comment.push(nn);
     else if (gateIssues(nn).length) why.gate.push(nn + " " + gateNames(nn));
     else { approveOne(nn); done.push(nn); }
   });
   refresh();
-  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["コメントあり", why.comment], ["ゲートの NG あり（直してから承認。個別の承認は警告つきで可）", why.gate], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
+  var parts = [["編集あり（Claude に渡して取り込んでから承認）", why.edits], ["ゲートの NG あり（直してから承認。個別の承認は警告つきで可）", why.gate], ["案が未選択", why.nopick]].filter(function (x) { return x[1].length; }).map(function (x) { return x[0] + " " + x[1].length + " 件（" + x[1].join("・") + "）"; });
   $("rv-bulk-msg").textContent = "承認 " + done.length + " 件" + (parts.length ? "。承認しなかったページ: " + parts.join("、") : "。");
 }
 function confirmed(nn) { return !!BODY[nn] && S[nn].status === "approved"; }  // 人の確認は承認で済む（本文のページだけ）
@@ -614,8 +612,7 @@ order.forEach(function (nn) {
       thumbs.appendChild(b);
     });
   }
-  var ta = h("textarea", {class: "rvta", rows: "3", "aria-label": "スライド " + nn + " へのコメント", placeholder: "直してほしい点があれば書いてください（なければ空のまま）"});
-  ta.value = S[nn].comment;
+  var hint = h("p", {class: "rv-chat-hint", text: "直したい点は、チャットでスライド番号（S" + nn + "）とあわせて Claude に伝えてください。"});
   var ok = h("button", {class: "rvbtn pri", type: "button", "data-act": "approve", text: "承認"});
   var undo = h("button", {class: "rvlnk", type: "button", "data-act": "undo", text: "承認を取り消す"});
   var note = h("div", {class: "rvnote"});
@@ -624,19 +621,18 @@ order.forEach(function (nn) {
   var en = h("div", {class: "rvnote rv-edit-note"});
   eb.addEventListener("click", function () { toggleEdit(nn); });
   er.addEventListener("click", function () { resetEdits(nn); });
-  ta.addEventListener("input", function () { S[nn].comment = ta.value; touch(nn); refresh(); });
   ok.addEventListener("click", function () { approveOne(nn); $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
   undo.addEventListener("click", function () { S[nn].status = "saved"; $("st").textContent = ""; $("rv-bulk-msg").textContent = ""; refresh(); });
   var apnote = h("div", {class: "rv-apnote", text: "承認すると、数値・機密・決定事項（R32〜R34）を確認したものとします"});
   var sec = h("section", {class: "rvpg", id: "pg-" + nn}, [
     h("h2", {}, [h("span", {text: "スライド " + nn + (title ? "　" + title : "")}), bd, ab]),
-    big, thumbs, RV && RV.pages[nn] ? prules(nn, ta) : null,
-    h("div", {class: "rvctl"}, [ta, h("div", {class: "rvrow"}, [ok, undo, eb, er]), apnote, en, note])
+    big, thumbs, RV && RV.pages[nn] ? prules(nn) : null,
+    h("div", {class: "rvctl"}, [hint, h("div", {class: "rvrow"}, [ok, undo, eb, er]), apnote, en, note])
   ]);
   main.appendChild(sec);
   big.appendChild(frame(nn, shown(nn)));
   syncs.push(function () {
-    var i = info(nn), s = S[nn], appr = s.status === "approved", cm = !!s.comment.trim();
+    var i = info(nn), s = S[nn], appr = s.status === "approved";
     dot.className = "rvdot " + i.c; em.textContent = i.t;
     var at = attnOf(nn);  // 注意は、承認の状態の印とは別に出す（承認しても残る。承認は止めない）
     navA.classList.toggle("rv-attn", at.n > 0);
@@ -644,12 +640,12 @@ order.forEach(function (nn) {
     nb.textContent = at.text; ab.textContent = at.text;
     bd.className = "rvbd " + i.c; bd.textContent = i.t;
     if (thumbs) [].forEach.call(thumbs.children, function (b) { b.classList.toggle("on", b.dataset.k === s.pick); });
-    ok.disabled = appr || !s.pick || cm || hasEdits(nn);
+    ok.disabled = appr || !s.pick || hasEdits(nn);
     ok.textContent = appr ? "承認済み ✓" : "承認";
     undo.hidden = !appr;
     er.hidden = !editing(nn);
     eb.textContent = editing(nn) ? "編集を終える" : "編集";
-    note.textContent = (appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : cm ? "コメントがあるうちは承認できません。Claude に直してもらってから承認してください。" : "直したい点があればコメント欄へ。よければ「承認」。") + (s.pick && !cm ? gateNote(nn) : "");
+    note.textContent = (appr ? "このページは承認済みです。" : !s.pick ? "案を選んでください。" : hasEdits(nn) ? "編集を Claude に渡して取り込んでから承認してください。" : "直したい点はチャットで Claude へ。よければ「承認」。") + (s.pick ? gateNote(nn) : "");
   });
 });
 
@@ -681,8 +677,8 @@ function goalEl(nn) {
     h("div", {}, [h("b", {text: "図だけで伝わること　"}), document.createTextNode(r.fig || "（なし）")])
   ]);
 }
-// 各ページの「このページのルール」: 選んでいる案の検査結果と、コメント欄へ定型文を足すボタン
-function prules(nn, ta) {
+// 各ページの「このページのルール」: 選んでいる案の検査結果と、チャットに貼る依頼文をコピーするボタン
+function prules(nn) {
   var sum = h("summary"), body = h("tbody"), key = null;
   var el = h("details", {class: "rv-prules"}, [sum, goalEl(nn), h("div", {class: "rv-scroll"}, [h("table", {class: "rv-t"}, [
     h("thead", {}, [h("tr", {}, [h("th", {text: "ルール"}), h("th", {text: "判定者"}), h("th", {text: "対象"}), h("th", {text: "結果"}), h("th", {text: "内容"}), h("th")])]), body])])]);
@@ -697,12 +693,20 @@ function prules(nn, ta) {
     list.forEach(function (x) {
       var r = RVR[x.rule], btn = null;
       if (x.status === "ng" || x.status === "warn") {
-        btn = h("button", {class: "rvbtn", type: "button", text: "このルールで直して"});
-        btn.addEventListener("click", function () {
-          var t = x.rule + "（" + r.name + "）: " + (x.message || "要確認").replace(/^S\\d{2}: /, "") + "。直してください";
-          if (ta.value.indexOf(t) >= 0) return;
-          ta.value += (ta.value && !/\\n$/.test(ta.value) ? "\\n" : "") + t;
-          ta.dispatchEvent(new Event("input"));
+        btn = h("button", {class: "rvbtn", type: "button", text: "依頼文をコピー"});
+        btn.addEventListener("click", async function () {  // 選択・承認は変えない。コピーできないときは、選んでコピーできる欄に出す
+          var t = "S" + nn + " の " + x.rule + "（" + r.name + "）: " + (x.message || "要確認").replace(/^S\\d{2}: /, "") + "。直してください";
+          var old = btn.parentNode.querySelector("input.rv-copy-text");
+          if (old) old.remove();
+          try {
+            await navigator.clipboard.writeText(t);
+            btn.textContent = "コピーしました";
+            setTimeout(function () { btn.textContent = "依頼文をコピー"; }, 2000);
+          } catch (e) {
+            var box = h("input", {class: "rv-copy-text", type: "text", readonly: "", value: t, "aria-label": "依頼文（選んでコピーしてチャットに貼り付けてください）"});
+            btn.parentNode.appendChild(box);
+            box.focus(); box.select();
+          }
         });
       }
       var hot = x.status === "ng" || x.status === "warn";
@@ -886,7 +890,7 @@ function pick(nn, k) {
   setBig(nn);
   refresh();
 }
-// 「Claude に渡す」: 選択・承認・コメントを JSON にして、クリップボードへ。使えないときは欄に出して手でコピーしてもらう
+// 「Claude に渡す」: 選択・承認を JSON にして、クリップボードへ。使えないときは欄に出して手でコピーしてもらう
 // 貼り付けの途中で内容が変わっていないかを、取り込みが確かめる検査値（choices.checksum と同じ計算: UTF-8 の FNV-1a）
 function fnv(str) {
   var b = new TextEncoder().encode(str), h = 0x811c9dc5;
@@ -897,13 +901,13 @@ function payload() {
   var pages = {};
   order.forEach(function (nn) {
     var s = S[nn];
-    if (SL.del[nn]) return;  // 削除するページは、コメントも編集も渡さない
-    if (s.pick || s.status || s.comment.trim() || INIT[nn]) {
-      pages[nn] = {pick: s.pick, status: s.status || "saved", comment: s.comment.trim()};
+    if (SL.del[nn]) return;  // 削除するページは、編集も渡さない
+    if (s.pick || s.status || INIT[nn]) {
+      pages[nn] = {pick: s.pick, status: s.status || "saved"};
       if (s.status === "approved" && s.fr) pages[nn].fr = s.fr;  // 承認したときに見ていた断片の指紋（承認のページだけ）
     }
     if (Object.keys(s.edits).length) {  // 編集のあるページだけ（なければ従来の形）。編集は承認を外す
-      pages[nn] = pages[nn] || {pick: s.pick, status: "saved", comment: ""};
+      pages[nn] = pages[nn] || {pick: s.pick, status: "saved"};
       pages[nn].status = "saved";
       delete pages[nn].fr;
       pages[nn].edits = s.edits;
