@@ -59,20 +59,6 @@ def test_bulk_は条件を満たすページだけ承認し理由を出す(page)
 
 
 @pytest.mark.slow
-def test_bulk_はコメントのあるページを承認しない(page):
-    _pick(page, "01")
-    _pick(page, "02")
-    page.fill("#pg-01 .rvta", "直してください")
-    page.click("#rv-bulk")
-    assert _state(page, "01") != "承認済み"
-    assert _state(page, "02") == "承認済み"
-    assert "コメントあり 1 件" in page.text_content("#rv-bulk-msg")
-    page.fill("#pg-01 .rvta", "")
-    page.click("#rv-bulk")
-    assert _state(page, "01") == "承認済み"
-
-
-@pytest.mark.slow
 def test_bulk_の承認は_fr_つきで_choices_import_を通る(page, tmp_path):
     _pick(page, "01", "R2")
     _pick(page, "02")

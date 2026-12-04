@@ -70,7 +70,7 @@ def test_変えていなければ_slides_を持たず_check_は今までの形(p
 
 
 def test_slides_つきの_check_は_Python_と一致する(page):
-    page.fill("#pg-02 .rvta", "ここを直してください（日本語のコメント）")
+    page.click("#pg-02 .rvthumb[data-k='R1']")
     set_slides(page, ["01", "03", "02", "04", "05"])
     data = share(page)
     assert data["slides"] == {"order": ["01", "03", "02", "04", "05"], "delete": []}
@@ -79,13 +79,13 @@ def test_slides_つきの_check_は_Python_と一致する(page):
 
 
 def test_削除したページは_pages_に入らず_元に戻すと戻る(page):
-    page.fill("#pg-03 .rvta", "このページへのコメント")
+    page.click("#pg-03 .rvthumb[data-k='R1']")
     set_slides(page, ["01", "02", "04", "05"], ["03"])
     data = share(page)
     assert data["slides"] == {"order": ["01", "02", "04", "05"], "delete": ["03"]}
     assert "03" not in data["pages"]
     set_slides(page, ["01", "02", "03", "04", "05"])
-    assert share(page)["pages"]["03"]["comment"] == "このページへのコメント"
+    assert share(page)["pages"]["03"]["pick"] == "R1"
 
 
 def test_slides_の形は_reslide_plan_を通る(page):
