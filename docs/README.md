@@ -8,6 +8,7 @@
 | spec/pptx-chat-edit.md | edit スキル（作成後の PPTX をチャットで直す・取り込む）と、グラフをネイティブにする規則 |
 | spec/review-page-close-and-vertical.md | 案の選択ページの動作確認の修正（build 後にタブを閉じる・縦読みの接続語の列）と、変えない 2 件 |
 | spec/diagram-first-success-criteria.md | 図を伝達の主役にし、目的を成功条件に分けて、ページとの対応を検査し `finalize` で止める（R36・R37 の追加、見本 5 本、図読みタブ） |
+| spec/chat-fix-replaces-comments.md | ページのコメント欄を廃止し、直したい点はチャットでスライド番号とあわせて Claude に伝える（「このルールで直して」は依頼文のコピーボタンにする） |
 | spec/slide-reorder-delete.md | 案の選択ページでのスライドの並べ替え・削除（`slides-apply` が元データの番号を書き換える）、部品の移動・大きさの編集の廃止、文言編集が戻る不具合の対応 |
 
 ## ADR（なぜそう決めたか）
