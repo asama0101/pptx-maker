@@ -24,8 +24,4 @@
 | adr/0008-fix-requests-via-chat-not-comments.md | 直しの依頼を、ページのコメント欄ではなく、チャットで受ける |
 
 ## 実装計画（どの順で作るか）
-| 文書 | 内容 |
-|---|---|
-| plans/chat-fix-replaces-comments.md | コメント欄の廃止とチャットでの修正（3 タスク） |
-
-完了した計画は `plans/archive/`。
+進行中の計画はない（完了した計画は `plans/archive/`）。
