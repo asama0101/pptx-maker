@@ -17,8 +17,6 @@ def test_parts_文書順に番号を振る():
     ps = parts(FRAG)
     assert [p.kind for p in ps] == ["text", "text", "shape", "text", "line", "text"]
     assert [p.index for p in ps] == [0, 1, 2, 3, 4, 5]
-    assert [p.nested for p in ps] == [False, False, False, True, False, False]
-    assert [p.fixed for p in ps] == [True, False, False, False, False, True]
     assert len(ps[1].texts) == 2
     assert len(ps[2].texts) == 0
     assert len(ps[3].texts) == 1

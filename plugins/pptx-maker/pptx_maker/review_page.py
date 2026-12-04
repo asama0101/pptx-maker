@@ -233,9 +233,7 @@ function ownTexts(el) {  // 入れ子の pp-* の中を除く、空白だけで�
 function partsOf(html) {
   var doc = new DOMParser().parseFromString(html, "text/html");
   return ppEls(doc).map(function (el, i) {
-    var nested = false;
-    for (var a = el.parentElement; a; a = a.parentElement) if (ppKind(a)) nested = true;
-    return {i: i, kind: ppKind(el), nested: nested, fixed: el.hasAttribute("data-chrome") || el.hasAttribute("data-ph"), texts: ownTexts(el).map(function (n) { return n.nodeValue; })};
+    return {i: i, kind: ppKind(el), texts: ownTexts(el).map(function (n) { return n.nodeValue; })};
   });
 }
 function cleanEdits(nn, e) {  // 今ある案で、断片の指紋が今と同じ編集だけを残す。位置・大きさの項目（廃止）は捨て、文言（text）の項目だけを残す
@@ -447,7 +445,6 @@ function refresh() {
   try { localStorage.setItem(SKEY, JSON.stringify(SL)); } catch (e) {}
 }
 function shown(nn) { return S[nn].pick || P[nn].keys[0]; }
-function vname(k) { return k; }
 // --- ルール表示（RV があるときだけ） ---
 var RVR = {}, MARK = {ok: "OK", ng: "NG", warn: "注意", manual: "確認", build: "build時", none: "・", pending: "AI判定待ち", done: "確認済み", undone: "未確認"};
 if (RV) RV.rules.forEach(function (r) { RVR[r.id] = r; });
@@ -607,7 +604,7 @@ order.forEach(function (nn) {
   if (p.keys.length > 1) {
     thumbs = h("div", {class: "rvthumbs"});
     p.keys.forEach(function (k) {
-      var b = h("button", {class: "rvthumb", type: "button", "data-k": k}, [frame(nn, k), h("small", {text: vname(k) + "　" + (p.labels[k] || "")}), RV && RV.meta[nn] ? badges(nn, k) : null]);
+      var b = h("button", {class: "rvthumb", type: "button", "data-k": k}, [frame(nn, k), h("small", {text: k + "　" + (p.labels[k] || "")}), RV && RV.meta[nn] ? badges(nn, k) : null]);
       b.addEventListener("click", function () { pick(nn, k); });
       thumbs.appendChild(b);
     });
