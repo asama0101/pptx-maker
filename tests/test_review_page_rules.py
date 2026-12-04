@@ -184,6 +184,7 @@ def test_ルールの依頼文コピーボタンはクリップボードに入�
     before = _share(page)
     assert page.locator("#pg-02 .rv-prules tr[data-rule='R12'] button").text_content() == "依頼文をコピー"
     page.click("#pg-02 .rv-prules tr[data-rule='R12'] button")
+    assert page.locator("#pg-02 .rv-prules tr[data-rule='R12'] button").text_content() == "コピーしました"
     text = page.evaluate("window.__copied")
     assert text.startswith("S02 の R12（現在位置の表示）: ")
     assert text.endswith("直してください")

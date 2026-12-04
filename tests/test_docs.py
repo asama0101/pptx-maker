@@ -348,6 +348,26 @@ def test_コメント欄を前提にした記述が文書に残らない():
     assert found == {}
 
 
+def test_review_flow_の渡す_JSON_の例は取り込みが受け付ける形():
+    from pptx_maker import choices
+
+    t = read(PKG / "references" / "review-flow.md")
+    example = json.loads(re.search(r"```json\n(\{\"pptx-maker-review\".*?)\n```", t, re.S).group(1))
+    assert all("comment" not in page for page in example["pages"].values())
+    assert example["check"] == choices.checksum(example["pages"])  # 例の検査値も、そのまま通る値にする
+
+
+def test_廃止したコメントでの直し方を案内する文言が残らない():
+    files = [
+        PKG / ".claude-plugin" / "plugin.json",
+        REPO / "docs" / "images" / "overview.svg",
+        REPO / "README.md",
+        PKG / "references" / "review-flow.md",
+    ]
+    words = ("コメントで", "このルールで直して")  # overview.svg は「コメントで」と「直し」を 2 行に分けて書いていた
+    assert {f.name: w for f in files for w in words if w in read(f)} == {}
+
+
 def test_review_flow_にチャットでの修正の節がある():
     t = read(PKG / "references" / "review-flow.md")
     assert "## チャットでの修正" in t

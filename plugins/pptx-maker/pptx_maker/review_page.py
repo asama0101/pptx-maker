@@ -700,6 +700,8 @@ function prules(nn) {
           if (old) old.remove();
           try {
             await navigator.clipboard.writeText(t);
+            btn.textContent = "コピーしました";
+            setTimeout(function () { btn.textContent = "依頼文をコピー"; }, 2000);
           } catch (e) {
             var box = h("input", {class: "rv-copy-text", type: "text", readonly: "", value: t, "aria-label": "依頼文（選んでコピーしてチャットに貼り付けてください）"});
             btn.parentNode.appendChild(box);
