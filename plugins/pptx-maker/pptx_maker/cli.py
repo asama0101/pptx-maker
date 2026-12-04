@@ -475,7 +475,11 @@ def cmd_choices_import(args) -> int:
             edited = [{**e, "slide": new.get(e["slide"], e["slide"])} for e in edited if e["slide"] not in gone]
     except (OSError, ValueError) as e:
         if undo is not None:
-            reslide.restore(work, undo)
+            try:
+                reslide.restore(work, undo)
+            except OSError as e2:  # 戻せなかったら、バックアップを残して場所を伝える
+                print(f"エラー: {e}\n元に戻せませんでした（{e2}）。バックアップ: {undo}", file=sys.stderr)
+                return 2
             shutil.rmtree(undo, ignore_errors=True)
             with contextlib.suppress(OSError):
                 (work / reslide.UNDO).rmdir()

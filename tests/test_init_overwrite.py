@@ -87,3 +87,13 @@ def test_旧形式の色はinit_overwriteで引き継がれる(tmp_path):
     new = paths.read_cfg(work)
     assert new["color"] == "#1E6B52"
     assert design_colors.load_for(work, new).accent == "#1E6B52"
+
+
+def test_保存先_out_dir_はinit_overwriteで引き継がれる(deck, tmp_path):
+    """選択ページで決めた保存先が、create・edit の「続きから」の init-overwrite で消えない。"""
+    base, work, _ = deck
+    out = tmp_path / "elsewhere"
+    out.mkdir()
+    paths.write_cfg(work, {**paths.read_cfg(work), "out_dir": str(out)})
+    assert cli.main(["init-overwrite", str(base)]) == 0
+    assert _cfg(work)["out_dir"] == str(out)
