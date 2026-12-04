@@ -45,12 +45,11 @@ def test_page_has_comment_box_share_button_and_no_artifact_runtime(tmp_path):
 
 def test_initial_state_comes_from_choices_files(tmp_path):
     work = _work(tmp_path)
-    choices.import_text(work, copied(work, {"02": {"pick": "R3", "status": "saved", "comment": "直す</script>"}}))
+    choices.import_text(work, copied(work, {"02": {"pick": "R3", "status": "saved"}}))
     html = review_page.build(work).read_text(encoding="utf-8")
     state = json.loads(re.search(r"^var INIT = (.*);$", html, re.M).group(1))
     assert state["02"]["pick"] == "R3"
-    assert state["02"]["comment"] == "直す</script>"
-    assert "直す</script>" not in html  # <script> の中で終わりを見失わせない
+    assert "comment" not in state["02"]
 
 
 def test_page_embeds_the_current_stamp_and_checksum_code(tmp_path):

@@ -88,7 +88,7 @@ def test_choices_import_without_color_leaves_design_and_output_unchanged(tmp_pat
     f.write_text(copied(work, {"02": {"pick": "R1", "status": "saved", "comment": ""}}), encoding="utf-8")
     capsys.readouterr()
     assert cli.entry(["choices-import", str(work), "--file", str(f)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"comments": []}
+    assert json.loads(capsys.readouterr().out) == {}
     assert (work / "design.md").read_text(encoding="utf-8") == before
 
 

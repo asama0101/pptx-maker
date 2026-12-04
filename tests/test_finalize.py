@@ -18,11 +18,13 @@ def _slides(work, **frags):
         (d / f"{name}.html").write_text(body, encoding="utf-8")
 
 
-def _choice(work, base, nn, pick="R1", status="approved", comment="", frag=True):
+def _choice(work, base, nn, pick="R1", status="approved", old_comment="", frag=True):
     """承認済みなら、いまの断片の指紋（frag）も書く。frag=False は旧形式の承認。"""
     d = base / "choices"
     d.mkdir(parents=True, exist_ok=True)
-    data = {"at": "2026-11-08T00:00:00.000Z", "comment": comment, "pick": pick, "status": status}
+    data = {"at": "2026-11-08T00:00:00.000Z", "pick": pick, "status": status}
+    if old_comment:  # 更新前の choices/ に残っている古い comment
+        data["comment"] = old_comment
     html = candidates.collect(work).get(nn, {}).get(pick) if isinstance(pick, str) else None
     if frag and status == "approved" and html is not None:
         data["frag"] = choices.fragment_hash(html)
@@ -113,13 +115,20 @@ def test_pick_none_stops(work, tmp_path):
         finalize.finalize(work, ch)
 
 
-def test_comment_stops_and_problems_are_collected(work, tmp_path):
+def test_古い_comment_が残っていても_finalize_は止まらない(work, tmp_path):
     ch = tmp_path / "ch"
-    _choice(work, ch, "01", "R1", comment="文言を直す")
+    _choice(work, ch, "01", "R1", old_comment="文言を直す")
+    _choice(work, ch, "02", "R1")
+    finalize.finalize(work, ch)
+    assert (work / "final.html").is_file()
+
+
+def test_problems_are_collected(work, tmp_path):
+    ch = tmp_path / "ch"
+    _choice(work, ch, "01", "R3")
     _choice(work, ch, "02", "R1", status="saved")
     with pytest.raises(ValueError, match="S01") as e:
         finalize.finalize(work, ch)
-    assert "コメント未反映" in str(e.value)
     assert "S01" in str(e.value)
     assert "S02" in str(e.value)
 
@@ -162,21 +171,27 @@ def _paste(work, name, pages, **over):
 
 
 def test_cli_choices_import_resolve_then_finalize(work, capsys):
-    """ページがコピーした JSON → choices-import → コメントに応える → choices-resolve → 再承認 → finalize。"""
+    """渡す → 承認 → チャットで断片を直す → finalize が止まる → choices-resolve → 再承認 → finalize。"""
     _slides(work, **{"01-R1": '<section class="slide">ONE</section>', "01-R2": '<section class="slide">TWO</section>'})
-    first = _paste(work, "p1.txt", {"01": {"pick": "R2", "status": "saved", "comment": "直す"}})
+    first = _paste(work, "p1.txt", {"01": {"pick": "R2", "status": "saved"}})
     capsys.readouterr()
     assert cli.main(["choices-import", str(work), "--file", first]) == 0
-    assert json.loads(capsys.readouterr().out) == {"comments": [{"slide": "01", "comment": "直す"}]}
-    assert cli.main(["finalize", str(work), "--choices", str(work)]) == 2  # コメント未反映
+    assert json.loads(capsys.readouterr().out) == {}
+    approved = _paste(work, "p1b.txt", {"01": {"pick": "R2", "status": "approved"}})
+    assert cli.main(["choices-import", str(work), "--file", approved]) == 0
+    # チャットの依頼で断片を直した。承認のあとで断片が変わったので、finalize が止める
+    (work / "slides" / "01-R2.html").write_text('<section class="slide">TWO!</section>', encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main(["finalize", str(work), "--choices", str(work)]) == 2
+    assert "承認のあとで断片が変わっています" in capsys.readouterr().err
     assert cli.main(["choices-resolve", str(work), "01"]) == 0
     # ページを作り直して開き直した利用者が、承認して渡す。古いページ（first）からの貼り付けは断る
     assert cli.main(["choices-import", str(work), "--file", first]) == 2
     assert "古いページ" in capsys.readouterr().err
-    second = _paste(work, "p2.txt", {"01": {"pick": "R2", "status": "approved", "comment": ""}})
+    second = _paste(work, "p2.txt", {"01": {"pick": "R2", "status": "approved"}})
     assert cli.main(["choices-import", str(work), "--file", second]) == 0
     assert cli.main(["finalize", str(work), "--choices", str(work)]) == 0
-    assert "TWO" in (work / "final.html").read_text(encoding="utf-8")
+    assert "TWO!" in (work / "final.html").read_text(encoding="utf-8")
 
 
 def test_cli_choices_import_rejects_unknown_slide_or_pick(work, capsys):
@@ -399,8 +414,6 @@ def test_新規の承認は_AI_判定を消さない(work, capsys):
 
 def test_choices_resolve_のあとは_frag_がない(work, capsys):
     _import(work, capsys, {"01": {"pick": "R1", "status": "approved", "comment": ""}})
-    d = _read(work, "01") | {"comment": "直す"}
-    (work / "choices" / "01.json").write_text(json.dumps(d), encoding="utf-8")
     assert cli.main(["choices-resolve", str(work), "01"]) == 0
     after = _read(work, "01")
     assert after["status"] == "saved"

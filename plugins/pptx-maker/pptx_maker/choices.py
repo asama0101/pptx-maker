@@ -1,13 +1,13 @@
 """スライド案の選択結果（選択ページがコピーした JSON）の取り込みと読み込み。
 
 選択結果は、スライド 1 枚につき 1 ファイル `<dir>/choices/<NN>.json`（NN はスライド番号 2 桁）。
-中身は `{"at": …, "comment": "…", "pick": "R3", "status": "saved" | "approved"}`。人の確認（R32〜R34）は承認で済むので、
-選択には持たない（古い JSON の `checks` は、読むときも取り込むときも無視する）。
+中身は `{"at": …, "pick": "R3", "status": "saved" | "approved"}`（古い JSON の `comment` は読まない）。
+人の確認（R32〜R34）は承認で済むので、選択には持たない（古い JSON の `checks` は、読むときも取り込むときも無視する）。
 承認済み（approved）のページには、承認した断片の指紋 `"frag"`（`fragment_hash`）も付く。`finalize` が、承認のあとで
 断片が変わっていないかを照合する（`load` には含めず、`frag_of` で読む。選択ページの指紋や検査値に影響しない）。
 選択ページの「Claude に渡す」がコピーする JSON は
 `{"pptx-maker-review": 1, "base": <choices の指紋>, "check": <pages の検査値>,
-"pages": {"<NN>": {pick, status, comment[, checks]}}}`。"""
+"pages": {"<NN>": {pick, status[, fr, edits]}}}`。"""
 
 import hashlib
 import json
@@ -21,7 +21,7 @@ from . import candidates, fragedit, paths
 
 def load(base: Path) -> dict[str, dict]:
     """`base` は `choices/` フォルダを含むフォルダ（作業フォルダ）。
-    スライド番号 → {"pick": str | None, "comment": str, "status": str}。読めないファイルは全件まとめて ValueError。"""
+    スライド番号 → {"pick": str | None, "status": str}。読めないファイルは全件まとめて ValueError。"""
     d = Path(base) / "choices"
     if not d.is_dir():
         raise ValueError(f"{d} がありません（--choices には choices/ を含むフォルダを渡してください）")
@@ -37,7 +37,6 @@ def load(base: Path) -> dict[str, dict]:
             continue
         out[f.stem] = {
             "pick": data.get("pick") or None,
-            "comment": str(data.get("comment") or "").strip(),
             "status": data.get("status", ""),
         }
     if errors:
@@ -130,21 +129,25 @@ def _parse(
         if not _NN.fullmatch(nn) or not isinstance(d, dict):
             errors.append(f"{nn}: スライド番号（2 桁）と選択のオブジェクトが要ります")
             continue
-        pick, comment, status = d.get("pick"), d.get("comment", ""), d.get("status")
-        if status not in _STATUS or not isinstance(comment, str):
-            errors.append(f"{nn}: status は saved か approved、comment は文字列にしてください")
+        pick, status = d.get("pick"), d.get("status")
+        if status not in _STATUS:
+            errors.append(f"{nn}: status は saved か approved にしてください")
+        elif d.get("comment", "") != "":  # コメント欄は廃止した。黙って捨てると、書かれた依頼が消える
+            errors.append(
+                f"{nn}: コメントはもう受け取れません。古いページです。review-page をやり直して開き直してください"
+            )
         elif pick is not None and not isinstance(pick, str):
             errors.append(f"{nn}: pick は文字列か null にしてください")
         elif valid is not None and nn not in valid:
             errors.append(f"{nn}: このスライドはありません")
         elif valid is not None and pick is not None and pick not in valid[nn]:
             errors.append(f"{nn}: 案 {pick} はありません（候補: {', '.join(valid[nn])}）")
-        elif status == "approved" and (comment.strip() or pick is None):
-            errors.append(f"{nn}: 承認済みにはコメントなし・案の選択済みが要ります")
+        elif status == "approved" and pick is None:
+            errors.append(f"{nn}: 承認済みには案の選択が要ります")
         elif msg := _fr_or_edits_error(nn, d, pick, valid, cands):
             errors.append(f"{nn}: {msg}")
         else:
-            out[nn] = {"pick": pick, "comment": comment.strip(), "status": status}
+            out[nn] = {"pick": pick, "status": status}
             if d.get("edits"):
                 out[nn]["edits"] = d["edits"]
     if errors:
@@ -328,7 +331,7 @@ def import_text(
     on_parsed: Callable[[dict[str, dict]], None] | None = None,
     edited: list[dict] | None = None,
     on_text_edit: Callable[[], None] | None = None,
-) -> list[dict]:
+) -> None:
     """選択ページがコピーした JSON を `<base>/choices/<NN>.json` に書く（含まれないページは触らない）。
     検査が全部通ったあと、書く直前に `before_write` を呼ぶ（配色など、選択と一緒に反映したいものを先に書く。
     ここで失敗すれば、選択は書かれず、同じ JSON をそのまま貼り直せる）。
@@ -337,7 +340,7 @@ def import_text(
     `edits`（編集モードの文言の直し）は、断片（`slides/NN-<案>.html`）へ書き戻し、そのページを保存済み
     （saved・`frag` なし）で書く。書き換えた案を `edited` に `{"slide", "variant", "items"}` で追記する。
     `on_text_edit` は、文言（`text`）の編集が 1 件でもあるとき、書く前に（`on_parsed` の前に）呼ぶ。
-    コメントのあるページを `[{"slide": "03", "comment": "…"}]` で返す。"""
+    何も返さない。"""
     parsed = _parse(text, base, valid, cands)
     frags, done = _apply_edits(base, parsed, cands)
     for nn, page in parsed.items():
@@ -352,20 +355,15 @@ def import_text(
     _commit(base, parsed, frags)
     if edited is not None:
         edited.extend({k: v for k, v in d.items() if k != "text"} for d in done)
-    return [{"slide": nn, "comment": d["comment"]} for nn, d in sorted(parsed.items()) if d["comment"]]
 
 
 def resolve(base: Path, slides: list[str]) -> list[str]:
-    """コメントに応えたページの印を戻す: コメントを空にし、承認済みなら未承認（saved）に戻す（pick は残す）。
-    コメントのないページは、そのまま（承認を戻さない）。印を戻したページの番号を返す。"""
-    current = load(base)
-    missing = [nn for nn in slides if nn not in current]
-    if missing:
-        raise ValueError("選択結果がないスライド: " + ", ".join(missing))
-    resolved = [nn for nn in slides if current[nn]["comment"]]
+    """断片を直したページの承認を外す: 承認済みなら未承認（saved。`frag` なし）に戻す（pick は残す）。
+    承認済みでないページと、選択結果のないページ（まだ渡されていない）は、そのまま。外したページの番号を返す。"""
+    current = load(base) if (Path(base) / "choices").is_dir() else {}
+    resolved = [nn for nn in slides if current.get(nn, {}).get("status") == "approved"]
     for nn in resolved:
-        d = current[nn]
-        _write(base, nn, {"pick": d["pick"], "comment": "", "status": "saved"})
+        _write(base, nn, {"pick": current[nn]["pick"], "status": "saved"})
     return resolved
 
 

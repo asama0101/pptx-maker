@@ -110,11 +110,17 @@ def test_ブラウザの起動後の失敗は環境の不備ではなく終了�
     assert out == ""
 
 
-def test_choices_resolve_はコメントを直したページの_AI_判定だけを消す(base, capsys):
+def _fragments(work, *names):
+    (work / "slides").mkdir(exist_ok=True)
+    for n in names:
+        (work / "slides" / f"{n}-R1.html").write_text('<section class="slide"></section>', encoding="utf-8")
+
+
+def test_choices_resolve_は渡した全ページの_AI_判定を消す(base, capsys):
     work = paths.resolve_work(base)
+    _fragments(work, "01", "02", "03")
     (work / "choices").mkdir()
-    paths.write_json(work / "choices" / "01.json", {"pick": "R1", "comment": "直す", "status": "approved"})
-    paths.write_json(work / "choices" / "02.json", {"pick": "R1", "comment": "", "status": "approved"})
+    paths.write_json(work / "choices" / "01.json", {"pick": "R1", "status": "approved"})  # 02 は選択結果がない
     review = {"status": "ok", "message": ""}
     paths.write_json(
         work / "rule-review.json",
@@ -122,6 +128,7 @@ def test_choices_resolve_はコメントを直したページの_AI_判定だけ
             "reviews": [
                 {"rule": "R05", "page": "01", **review},
                 {"rule": "R05", "page": "02", **review},
+                {"rule": "R05", "page": "03", **review},
                 {"rule": "R01", "page": "deck", **review},
             ]
         },
@@ -131,19 +138,34 @@ def test_choices_resolve_はコメントを直したページの_AI_判定だけ
     left = {
         (r["rule"], r["page"]) for r in json.loads((work / "rule-review.json").read_text(encoding="utf-8"))["reviews"]
     }
-    assert left == {("R05", "02"), ("R01", "deck")}  # コメントのなかった 02 と、全体の判定は残る
+    assert left == {("R05", "03"), ("R01", "deck")}  # 渡していない 03 と、全体の判定は残る
+    assert json.loads((work / "choices" / "01.json").read_text(encoding="utf-8"))["status"] == "saved"
+    assert not (work / "choices" / "02.json").exists()
+
+
+def test_choices_resolve_は断片のない番号でエラーになり何も書き換えない(base, capsys):
+    work = paths.resolve_work(base)
+    _fragments(work, "01")
+    (work / "choices").mkdir()
+    paths.write_json(work / "choices" / "01.json", {"pick": "R1", "status": "approved"})
+    rc, _, err = entry(capsys, "choices-resolve", str(work), "01", "09")
+    assert rc == 2
+    assert "断片" in err
+    assert "09" in err
+    assert json.loads((work / "choices" / "01.json").read_text(encoding="utf-8"))["status"] == "approved"
 
 
 def test_choices_resolve_は判定の記録が壊れていれば選択を書き換えずに止まる(base, capsys):
     work = paths.resolve_work(base)
+    _fragments(work, "01")
     (work / "choices").mkdir()
-    paths.write_json(work / "choices" / "01.json", {"pick": "R1", "comment": "直す", "status": "approved"})
+    paths.write_json(work / "choices" / "01.json", {"pick": "R1", "status": "approved"})
     (work / "rule-review.json").write_text("{壊れている", encoding="utf-8")
     rc, _, err = entry(capsys, "choices-resolve", str(work), "01")
     assert rc == 2
     assert "rule-review.json" in err
-    # コメントは残る（先に消えると、再実行しても古い判定が残るため）
-    assert json.loads((work / "choices" / "01.json").read_text(encoding="utf-8"))["comment"] == "直す"
+    # 承認は残る（先に外れると、再実行しても古い判定が残るため）
+    assert json.loads((work / "choices" / "01.json").read_text(encoding="utf-8"))["status"] == "approved"
 
 
 def test_open_browser_は_launch_の失敗だけを_BrowserLaunchError_にする(monkeypatch):

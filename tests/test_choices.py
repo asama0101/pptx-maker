@@ -17,11 +17,17 @@ def _put(base, name, data):
 
 def test_load_reads_files_by_page_number(tmp_path):
     _put(tmp_path, "01.json", {"at": "2026-11-08T06:55:51.860Z", "comment": "", "pick": "R3", "status": "approved"})
-    _put(tmp_path, "02.json", {"comment": " 直す ", "status": "saved"})
+    _put(tmp_path, "02.json", {"status": "saved"})
     assert choices.load(tmp_path) == {
-        "01": {"pick": "R3", "comment": "", "status": "approved"},
-        "02": {"pick": None, "comment": "直す", "status": "saved"},
+        "01": {"pick": "R3", "status": "approved"},
+        "02": {"pick": None, "status": "saved"},
     }
+
+
+def test_load_は_comment_を返さない(tmp_path):
+    """更新前の `choices/<NN>.json` に comment が残っていても、読んで落ちず、返さない。"""
+    _put(tmp_path, "01.json", {"comment": "古い", "pick": "R1", "status": "saved"})
+    assert choices.load(tmp_path) == {"01": {"pick": "R1", "status": "saved"}}
 
 
 def test_load_requires_choices_folder(tmp_path):
@@ -40,20 +46,33 @@ def _copied(base, **pages):
     return "貼ります:\n```json\n" + copied(base, pages) + "\n```"
 
 
-def test_import_writes_files_and_returns_commented_pages(tmp_path):
+def test_import_は空の_comment_と_comment_なしを通し_comment_を書かない(tmp_path):
     text = _copied(
         tmp_path,
         **{
             "01": {"pick": "R1", "status": "approved", "comment": ""},
-            "03": {"pick": "R2", "status": "saved", "comment": " 色を落とす "},
+            "03": {"pick": "R2", "status": "saved"},
         },
     )
-    assert choices.import_text(tmp_path, text) == [{"slide": "03", "comment": "色を落とす"}]
+    assert choices.import_text(tmp_path, text) is None
     assert choices.load(tmp_path) == {
-        "01": {"pick": "R1", "comment": "", "status": "approved"},
-        "03": {"pick": "R2", "comment": "色を落とす", "status": "saved"},
+        "01": {"pick": "R1", "status": "approved"},
+        "03": {"pick": "R2", "status": "saved"},
     }
-    assert "at" in json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
+    written = json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
+    assert "at" in written
+    assert "comment" not in written
+
+
+@pytest.mark.parametrize("comment", ["直す", " 色を落とす ", 3, ["直す"]])
+def test_import_は中身のある_comment_を古いページとして全件エラーで断る(tmp_path, comment):
+    pages = {
+        "01": {"pick": "R1", "status": "saved", "comment": comment},
+        "02": {"pick": "R1", "status": "saved"},
+    }
+    with pytest.raises(ValueError, match="01:.*古いページ"):
+        choices.import_text(tmp_path, copied(tmp_path, pages))
+    assert not (tmp_path / "choices").exists()  # 02 も書かれない
 
 
 def test_import_書き込みの途中で失敗したら前のページも書かず元のままにする(tmp_path, monkeypatch):
@@ -102,8 +121,9 @@ def test_import_leaves_pages_not_in_the_json(tmp_path):
 
 
 def test_import_accepts_braces_around_the_json(tmp_path):
-    body = copied(tmp_path, {"01": {"pick": "R1", "status": "saved", "comment": "直す"}})
-    assert choices.import_text(tmp_path, "メモ {x}\n" + body + "\n以上です}") == [{"slide": "01", "comment": "直す"}]
+    body = copied(tmp_path, {"01": {"pick": "R1", "status": "saved"}})
+    assert choices.import_text(tmp_path, "メモ {x}\n" + body + "\n以上です}") is None
+    assert choices.load(tmp_path) == {"01": {"pick": "R1", "status": "saved"}}
 
 
 @pytest.mark.parametrize(
@@ -124,10 +144,10 @@ def test_import_rejects_other_text(tmp_path, text):
 
 
 def test_import_rejects_content_changed_after_copy(tmp_path):
-    """チャットからファイルへ写すときに、コメントの文字や承認の状態が変わったものは取り込まない。"""
-    pages = {"01": {"pick": "R1", "status": "saved", "comment": "色を落とす"}}
+    """チャットからファイルへ写すときに、選んだ案や承認の状態が変わったものは取り込まない。"""
+    pages = {"01": {"pick": "R1", "status": "saved"}}
     text = copied(tmp_path, pages)
-    for old, new in (("色を落とす", "色を落と"), ('"saved"', '"approved"')):
+    for old, new in (('"R1"', '"R2"'), ('"saved"', '"approved"')):
         assert old in text
         with pytest.raises(ValueError, match="途中で変わっています"):
             choices.import_text(tmp_path, text.replace(old, new))
@@ -135,13 +155,13 @@ def test_import_rejects_content_changed_after_copy(tmp_path):
 
 
 def test_import_rejects_page_from_before_the_page_was_rebuilt(tmp_path):
-    """作り直す前の古いページから渡された内容は、解決済みのコメントや取り消した承認を戻すので取り込まない。"""
-    old = copied(tmp_path, {"03": {"pick": "R1", "status": "saved", "comment": "直して"}})
+    """作り直す前の古いページから渡された内容は、取り消した承認を戻すので取り込まない。"""
+    old = copied(tmp_path, {"03": {"pick": "R1", "status": "approved"}})
     choices.import_text(tmp_path, old)
-    choices.resolve(tmp_path, ["03"])  # 直した（コメントを空にして、ページを作り直した）
+    choices.resolve(tmp_path, ["03"])  # 直した（承認を外して、ページを作り直した）
     with pytest.raises(ValueError, match="古いページ"):
         choices.import_text(tmp_path, old)
-    assert choices.load(tmp_path)["03"]["comment"] == ""
+    assert choices.load(tmp_path)["03"]["status"] == "saved"
 
 
 def test_import_same_paste_twice_is_rejected_the_second_time(tmp_path):
@@ -175,10 +195,10 @@ def test_import_reports_every_bad_page_and_writes_nothing(tmp_path):
     assert not (tmp_path / "choices").exists()
 
 
-def test_import_rejects_approved_with_comment_or_without_pick(tmp_path):
+def test_import_rejects_approved_without_pick(tmp_path):
     pages = {
-        "01": {"pick": "R1", "status": "approved", "comment": "直す"},
-        "02": {"pick": None, "status": "approved", "comment": ""},
+        "01": {"pick": None, "status": "approved", "comment": ""},
+        "02": {"pick": None, "status": "approved"},
     }
     with pytest.raises(ValueError, match="01:.*\n02:"):
         choices.import_text(tmp_path, copied(tmp_path, pages))
@@ -194,30 +214,25 @@ def test_import_checks_slides_and_picks_exist(tmp_path):
     with pytest.raises(ValueError, match="01: 案 R9 はありません.*\n99: このスライドはありません"):
         choices.import_text(tmp_path, copied(tmp_path, pages), valid)
     ok = {"01": {"pick": "R2", "status": "saved", "comment": ""}}
-    assert choices.import_text(tmp_path, copied(tmp_path, ok), valid) == []
+    assert choices.import_text(tmp_path, copied(tmp_path, ok), valid) is None
 
 
-def test_resolve_clears_comment_and_unapproves(tmp_path):
-    _put(tmp_path, "01.json", {"comment": "直す", "pick": "R2", "status": "approved"})
-    _put(tmp_path, "02.json", {"comment": "", "pick": "R1", "status": "approved"})
-    assert choices.resolve(tmp_path, ["01"]) == ["01"]
+def test_resolve_はコメントなしの承認済みを_saved_に戻す(tmp_path):
+    _put(tmp_path, "01.json", {"pick": "R2", "status": "approved", "frag": "abc123"})
+    _put(tmp_path, "02.json", {"pick": "R1", "status": "saved"})
+    _put(tmp_path, "03.json", {"pick": "R1", "status": "approved"})
+    assert choices.resolve(tmp_path, ["01", "02", "09"]) == ["01"]  # 09 は選択結果がないので飛ばす
     assert choices.load(tmp_path) == {
-        "01": {"pick": "R2", "comment": "", "status": "saved"},
-        "02": {"pick": "R1", "comment": "", "status": "approved"},
+        "01": {"pick": "R2", "status": "saved"},
+        "02": {"pick": "R1", "status": "saved"},
+        "03": {"pick": "R1", "status": "approved"},
     }
+    assert choices.frag_of(tmp_path, "01") is None
+    assert not (tmp_path / "choices" / "09.json").exists()
 
 
-def test_resolve_does_not_unapprove_a_page_without_comment(tmp_path):
-    _put(tmp_path, "02.json", {"comment": "", "pick": "R1", "status": "approved"})
-    assert choices.resolve(tmp_path, ["02"]) == []
-    assert choices.load(tmp_path)["02"]["status"] == "approved"
-
-
-def test_resolve_unknown_slide_is_error(tmp_path):
-    _put(tmp_path, "01.json", {"comment": "直す", "pick": "R1", "status": "saved"})
-    with pytest.raises(ValueError, match="09"):
-        choices.resolve(tmp_path, ["01", "09"])
-    assert choices.load(tmp_path)["01"]["comment"] == "直す"
+def test_resolve_は選択結果がなくてもエラーにしない(tmp_path):
+    assert choices.resolve(tmp_path, ["01"]) == []
 
 
 def test_read_state_is_empty_without_choices_folder(tmp_path):
@@ -230,18 +245,18 @@ CHECKS = {"R32": True, "R33": True, "R34": True}
 
 def test_import_accepts_checks_but_does_not_store_them(tmp_path):
     pages = {"01": {"pick": "R1", "status": "saved", "comment": "", "checks": CHECKS}}
-    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) == []
+    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) is None
     assert "checks" not in json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
 
 
 def test_import_does_not_reject_malformed_checks(tmp_path):
     pages = {"01": {"pick": "R1", "status": "saved", "comment": "", "checks": "未確認"}}
-    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) == []
+    assert choices.import_text(tmp_path, copied(tmp_path, pages), {"01": ["R1"]}) is None
 
 
 def test_load_ignores_checks_left_in_old_files(tmp_path):
     _put(tmp_path, "01.json", {"comment": "", "pick": "R1", "status": "approved", "checks": CHECKS})
-    assert choices.load(tmp_path) == {"01": {"pick": "R1", "comment": "", "status": "approved"}}
+    assert choices.load(tmp_path) == {"01": {"pick": "R1", "status": "approved"}}
 
 
 def test_resolve_does_not_keep_checks(tmp_path):
