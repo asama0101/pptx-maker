@@ -336,3 +336,24 @@ def test_挿入は末尾の次の番号で足して_order_で位置へ動かせ�
     assert "ページ06" in (work / "slides" / "03-R1.html").read_text(encoding="utf-8")
     assert [s["id"] for s in script_lint.parse((work / "script.md").read_text(encoding="utf-8"))][-1] == "S06"
     candidates.collect(work)
+
+
+def test_断片を別のプロセスが開いていても_slides_は半分消えずに失敗する(full):
+    """Windows では、開かれたファイルがあるとフォルダの削除が途中で止まる。名前の付け替えなら、何も変えずに失敗する。"""
+    before = _snapshot(full)
+    with (full / "slides" / "01-R1.html").open("rb"):
+        with pytest.raises(OSError, match=r"."):
+            reslide.apply(full, OPS)
+        assert _snapshot(full) == before  # 01〜05 の断片が全部ある（半分消えない）
+    assert not list(full.rglob("*.reslide*"))
+    reslide.apply(full, OPS)  # 開いたファイルがなくなれば、同じ操作が通る
+
+
+def test_復元に失敗したら_エラーにバックアップの場所を入れる(full, monkeypatch):
+    def boom(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rulebook, "write_reviews", boom)
+    monkeypatch.setattr(reslide, "restore", lambda *_a, **_k: (_ for _ in ()).throw(OSError("locked")))
+    with pytest.raises(OSError, match=r"バックアップ: .*reslide-"):
+        reslide.apply(full, OPS)

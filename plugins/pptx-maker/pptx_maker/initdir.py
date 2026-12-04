@@ -85,6 +85,8 @@ def init(workdir, template_path=None, force: bool = False, footer: str | None = 
     }
     if old.get("color"):  # 旧形式の基調色を引き継ぐ（設計図に色の行がなければ design_colors が使う）
         cfg["color"] = old["color"]
+    if old.get("out_dir"):  # 案の選択ページで決めた保存先。消すと PPTX と元データが別の場所にできる
+        cfg["out_dir"] = old["out_dir"]
     paths.write_cfg(work, cfg)
     design = work / "design.md"
     if not design.exists():  # 設計図の雛形。init-overwrite でも利用者が書いた設計図は上書きしない

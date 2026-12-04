@@ -6,6 +6,7 @@
 """
 
 import contextlib
+import filecmp
 import json
 import re
 import shutil
@@ -269,24 +270,69 @@ def backup(work: Path) -> Path:
     return dest
 
 
-def _remove(path: Path) -> None:
+def _remove(path: Path, quiet: bool = False) -> None:
     if path.is_dir():
-        shutil.rmtree(path)
+        shutil.rmtree(path, ignore_errors=quiet)
     elif path.exists():
-        path.unlink()
+        try:
+            path.unlink()
+        except OSError:
+            if not quiet:
+                raise
+
+
+def _same(a: Path, b: Path) -> bool:
+    """2 つのファイル・フォルダの中身が同じか（なければ、どちらもない場合だけ同じ）。"""
+    if a.is_dir() and b.is_dir():
+        cmp = filecmp.dircmp(a, b)
+        return (
+            not cmp.left_only
+            and not cmp.right_only
+            and not cmp.funny_files
+            and filecmp.cmpfiles(a, b, cmp.common_files, shallow=False)[1:] == ([], [])
+            and all(_same(a / d, b / d) for d in cmp.common_dirs)
+        )
+    if a.is_file() and b.is_file():
+        return filecmp.cmp(a, b, shallow=False)
+    return not a.exists() and not b.exists()
+
+
+def _replace_dir(dst: Path, new: Path) -> None:
+    """フォルダ `dst` を `new` で置き換える。名前の付け替えで入れ替えるので、開かれたファイルがあって失敗しても、
+    `dst` は元のまま（削除してから置くと、途中で止まって半分だけ残る）。"""
+    if not dst.exists():
+        new.rename(dst)
+        return
+    old = dst.with_name(dst.name + ".reslide-old")
+    _remove(old, quiet=True)
+    dst.rename(old)  # 開かれたファイルがあれば、ここで何も変えずに失敗する
+    try:
+        new.rename(dst)
+    except OSError:
+        old.rename(dst)  # 入れ替えに失敗したら、元に戻す
+        raise
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def restore(work: Path, undo: Path) -> None:
     """今の元データの該当ファイルを消して、バックアップの中身で置き換える（バックアップにないものは、今もなくす）。"""
     work, undo = Path(work), Path(undo)
     for name in _ITEMS:
-        _remove(work / name)
-        _remove(work / f"{name}.reslide")
-        src = undo / name
+        _remove(work / f"{name}.reslide", quiet=True)
+        _remove(work / f"{name}.reslide-old", quiet=True)
+        src, dst = undo / name, work / name
+        if _same(src, dst):
+            continue  # 変わっていないものには触らない（開かれたファイルがあっても失敗しない）
         if src.is_dir():
-            shutil.copytree(src, work / name)
+            tmp = work / f"{name}.reslide"
+            shutil.copytree(src, tmp)
+            _replace_dir(dst, tmp)
         elif src.is_file():
-            shutil.copy2(src, work / name)
+            tmp = work / f"{name}.reslide"
+            shutil.copy2(src, tmp)
+            tmp.replace(dst)
+        else:
+            _remove(dst)
 
 
 def apply(work: Path, ops: object, *, undo: Path | None = None) -> dict:
@@ -299,8 +345,11 @@ def apply(work: Path, ops: object, *, undo: Path | None = None) -> dict:
     undo = backup(work) if undo is None else Path(undo)
     try:
         out = _apply(work, p)
-    except BaseException:
-        restore(work, undo)
+    except BaseException as e:
+        try:
+            restore(work, undo)
+        except OSError as e2:
+            raise OSError(f"元に戻せませんでした（{e2}）。バックアップ: {undo}") from e
         if own:
             shutil.rmtree(undo, ignore_errors=True)
             with contextlib.suppress(OSError):
@@ -380,8 +429,11 @@ def _rebuild_slides(src: Path, p: Plan) -> None:
             shutil.copy2(f, tmp / f.name)
         elif m.group(1) in p.mapping:
             shutil.copy2(f, tmp / (p.mapping[m.group(1)] + f.name[2:]))
-    shutil.rmtree(src)
-    tmp.rename(src)
+    try:
+        _replace_dir(src, tmp)
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)  # 失敗しても、作りかけの一時フォルダを残さない
+        raise
 
 
 def _rebuild_choices(src: Path, new_choices: dict[str, dict]) -> None:
@@ -397,8 +449,11 @@ def _rebuild_choices(src: Path, new_choices: dict[str, dict]) -> None:
                 shutil.copy2(f, tmp / f.name)
     for new, data in new_choices.items():
         paths.write_json(tmp / f"{new}.json", data)
-    _remove(src)
-    tmp.rename(src)
+    try:
+        _replace_dir(src, tmp)
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
 
 
 def _predecessor_changed(ids: list[str], p: Plan) -> list[str]:
