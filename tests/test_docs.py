@@ -268,9 +268,9 @@ def test_requirements_は_固定の版で書かれている(line):
 
 @pytest.mark.parametrize(
     "word",
-    ["pp-picture", "NN-R1.html", "review-page", "コメント", "PowerPoint で直せない", "xx"],
+    ["pp-picture", "NN-R1.html", "review-page", "チャット", "PowerPoint で直せない", "xx"],
 )
-def test_create_に絵を描いて見せてコメントで直す手順の語が書いてある(word):
+def test_create_に絵を描いて見せてチャットで直す手順の語が書いてある(word):
     assert word in skill_text("create")
 
 
@@ -327,11 +327,31 @@ def test_development_は_cli_のコマンドを網羅している():
     assert missing == []
 
 
-def test_create_はコメントで直したページの印を_choices_resolve_で戻す():
+def test_create_はチャットで直したページの印を_choices_resolve_で戻す():
     t = skill_text("create")
     assert "choices-resolve" in t
     assert "`pick` は残る" in t
     assert "`review-page` をやり直す" in t
+
+
+def test_コメント欄を前提にした記述が文書に残らない():
+    files = [
+        PKG / "skills" / "create" / "SKILL.md",
+        PKG / "skills" / "edit" / "SKILL.md",
+        PKG / "references" / "review-flow.md",
+        REPO / "README.md",
+        REPO / "docs" / "usage.md",
+        REPO / "CLAUDE.md",
+    ]
+    words = ("コメント欄", "コメントあり", "コメント未反映", "comments")
+    found = {f.name: w for f in files for w in words if w in read(f)}
+    assert found == {}
+
+
+def test_review_flow_にチャットでの修正の節がある():
+    t = read(PKG / "references" / "review-flow.md")
+    assert "## チャットでの修正" in t
+    assert "## コメントの修正ループ" not in t
 
 
 def test_create_は貼り付けの誤りを貼り直してもらう():

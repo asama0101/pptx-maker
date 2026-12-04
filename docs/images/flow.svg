@@ -44,7 +44,7 @@
 <circle cx="42" cy="389" r="13" fill="#1F3A5F"/>
 <text x="42" y="394" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">5</text>
 <text x="64" y="394" font-size="15" font-weight="700" fill="#1F3A5F">直す</text>
-<text x="34" y="421" font-size="13" fill="#222222">コメントがあるときだけ。</text>
+<text x="34" y="421" font-size="13" fill="#222222">依頼があるときだけ。</text>
 <text x="34" y="441" font-size="13" fill="#222222">Claude が直し、あなたが</text>
 <text x="34" y="461" font-size="13" fill="#222222">再承認する</text>
 <path d="M220 85 H300" fill="none" stroke="#1F3A5F" stroke-width="2" marker-end="url(#a)"/>
@@ -59,7 +59,7 @@
 <path d="M500 260 H580" fill="none" stroke="#1F3A5F" stroke-width="2" marker-end="url(#a)"/>
 <text x="540" y="250" text-anchor="middle" font-size="12" fill="#333333">PPTX</text>
 <path d="M120 315 V365" fill="none" stroke="#1F3A5F" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
-<text x="132" y="345" text-anchor="start" font-size="12" fill="#333333">コメントと直した案</text>
+<text x="132" y="345" text-anchor="start" font-size="12" fill="#333333">依頼と直した案</text>
 <rect x="330" y="385" width="40" height="22" rx="3" fill="#E8EEF6" stroke="#1F3A5F" stroke-width="2"/>
 <text x="382" y="402" text-anchor="start" font-size="12" fill="#333333">実線の枠: 主に Claude が行う</text>
 <rect x="330" y="427" width="40" height="22" rx="8" fill="#FFFFFF" stroke="#1F3A5F" stroke-width="2" stroke-dasharray="6 4"/>
