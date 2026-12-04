@@ -1148,7 +1148,7 @@ def build(work: Path, measure: bool = True, notes: list[str] | None = None) -> P
         "FIXED": _script_safe(json.dumps(reslide.fixed_pages(work))),
     }
     # 1 回で置き換える（断片や CSS の中の __BASE__ などを、もう一度置き換えない）
-    html = paths.CSP_REVIEW + _PLACEHOLDER.sub(lambda m: subs[m.group(1)], _PAGE)
+    html = "<!doctype html>\n" + paths.CSP_REVIEW + _PLACEHOLDER.sub(lambda m: subs[m.group(1)], _PAGE)
     size = len(html.encode("utf-8"))
     if size > MAX_PAGE_BYTES:
         images = sum(len(u) for u in _DATA_URI.findall(html))  # 同じ画像も、ページに入った回数だけ数える

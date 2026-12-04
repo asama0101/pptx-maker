@@ -95,3 +95,9 @@ def test_開始タグの属性に大なりや単一引用符や大文字の_STYL
     html = '<div class="pp-text" data-note="a>b" STYLE=\'left:1px;top:2px;width:3px;height:4px\'>x</div>'
     assert len(parts(html)) == 1
     assert apply(html, {0: {"text": ["y"]}}) == html.replace(">x<", ">y<")
+
+
+def test_parts_nbsp_だけの断片は空白として数えない_JS_の_trim_と同じ():
+    html = '<div class="pp-text"><span>120</span>&nbsp;<span>億円</span></div>'
+    (part,) = parts(html)
+    assert len(part.texts) == 2  # ブラウザは NBSP を trim で落とすので、ページは 2 件で送る

@@ -357,3 +357,13 @@ def test_復元に失敗したら_エラーにバックアップの場所を入�
     monkeypatch.setattr(reslide, "restore", lambda *_a, **_k: (_ for _ in ()).throw(OSError("locked")))
     with pytest.raises(OSError, match=r"バックアップ: .*reslide-"):
         reslide.apply(full, OPS)
+
+
+def test_slides_と_choices_にフォルダがあっても並べ替えられる(full):
+    (full / "slides" / "old").mkdir()
+    (full / "slides" / "old" / "draft.html").write_text("下書き", encoding="utf-8")
+    (full / "choices" / "memo").mkdir()
+    (full / "choices" / "memo" / "a.txt").write_text("メモ", encoding="utf-8")
+    reslide.apply(full, MOVE)
+    assert (full / "slides" / "old" / "draft.html").read_text(encoding="utf-8") == "下書き"
+    assert (full / "choices" / "memo" / "a.txt").read_text(encoding="utf-8") == "メモ"
