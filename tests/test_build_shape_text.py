@@ -2,7 +2,10 @@
 
 # ruff: noqa: S101  # pytest の assert
 import pytest
+from pptx import Presentation
+from pptx.enum.text import MSO_ANCHOR
 from pptx_maker import build
+from pptx_maker.pptxutil import emu
 
 
 def _shape(x, y, w, h, **kw):
@@ -79,3 +82,47 @@ def test_skip_した要素は組にも重なりの判定にも使わない():
     chart = {"kind": "chart", "rect": {"x": 300, "y": 50, "w": 300, "h": 300}}
     els = [_shape(0, 0, 400, 100), _text(20, 10, 200, 80), chart]
     assert build.pair_shape_text(els, skip=frozenset({2})) == {0: 1}
+
+
+def _lines(el, n):
+    el["paras"][0]["lines"] = n
+    return el
+
+
+def test_1行の文字は上下中央で_余白が四角との差になる():
+    sh = _shape(64, 90, 1152, 92)
+    tx = _text(84, 98, 1112, 76, lbox={"x": 84, "y": 110, "w": 1112, "h": 34})
+    insets, anchor, single = build.shape_text_insets(sh, tx)
+    assert insets == {"l": 20, "t": 20, "r": 18, "b": 38}  # 右は折り返しの誤差の 2px 分だけ小さくする
+    assert anchor == MSO_ANCHOR.MIDDLE
+    assert single is True
+
+
+def test_複数行の文字は上寄せで_lead_ぶん上へずらす():
+    sh = _shape(64, 90, 1152, 92)
+    tx = _lines(_text(84, 98, 1112, 76, lbox={"x": 84, "y": 110, "w": 1112, "h": 60}, lead=4), 2)
+    insets, anchor, single = build.shape_text_insets(sh, tx)
+    assert insets["t"] == 16
+    assert insets["b"] == 16
+    assert anchor == MSO_ANCHOR.TOP
+    assert single is False
+
+
+def test_余白が負になれば_None():
+    sh = _shape(64, 90, 1152, 92)
+    tx = _text(84, 98, 1112, 76, lbox={"x": 50, "y": 110, "w": 1112, "h": 34})
+    assert build.shape_text_insets(sh, tx) is None
+
+
+def test_add_shape_は文字を図形の文字枠に入れる():
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    sh = _shape(64, 90, 1152, 92, shape="rect", radius_px=0, fill=None, line=None)
+    tx = _text(84, 98, 1112, 76, lbox={"x": 84, "y": 110, "w": 1112, "h": 34})
+    build.add_shape(slide, sh, tx)
+    assert len(slide.shapes) == 1
+    tf = slide.shapes[0].text_frame
+    assert tf.text == "文"
+    assert tf.margin_left == emu(20)
+    assert tf.margin_top == emu(20)
+    assert tf.vertical_anchor == MSO_ANCHOR.MIDDLE
