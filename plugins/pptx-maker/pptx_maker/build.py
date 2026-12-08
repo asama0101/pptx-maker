@@ -20,6 +20,7 @@ SHAPES = {
     "ellipse": MSO_SHAPE.OVAL,
     "triangle": MSO_SHAPE.ISOSCELES_TRIANGLE,
 }
+ROUND_TEXT_INSET = 0.29289  # OOXML の roundRect の文字の領域の縮み（角の半径に対する比）
 VALIGN = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
 PICTURE_NAME = "pp-picture"  # 絵（pp-picture）として貼った画像の名前。check.check_pptx が大きな画像の検査から除く
 
@@ -149,14 +150,19 @@ def pair_shape_text(elements, skip=frozenset()):
             for j, t in enumerate(elements)
             if j != i and j not in skip and _mergeable_text(t) and _inside(sh["rect"], t["rect"])
         ]
-        if len(inside) != 1 or inside[0] in pairs.values():
+        if len(inside) != 1 or inside[0] in pairs.values() or inside[0] < i:  # 文字が四角より後ろ（前面）にあるときだけ
             continue
-        others = (
-            e.get("box") if e["kind"] == "text" else e["rect"]
-            for k, e in enumerate(elements)
-            if k not in (i, inside[0]) and k not in skip
-        )
-        if not any(_crosses(sh["rect"], r) for r in others):
+        text = elements[inside[0]]
+        blocked = False
+        for k, e in enumerate(elements):
+            if k in (i, inside[0]) or k in skip:
+                continue
+            # 連結線が四角の端に触れるだけなら、文字の上を通らない限りまとめられる。ほかの要素は四角に重なれば止める
+            area = text["box"] if e["kind"] == "line" else sh["rect"]
+            if _crosses(area, e.get("box") if e["kind"] == "text" else e["rect"]):
+                blocked = True
+                break
+        if not blocked:
             pairs[i] = inside[0]
     return pairs
 
@@ -173,6 +179,11 @@ def shape_text_insets(shape_el, text_el):
         "r": r["x"] + r["w"] - (b["x"] + b["w"]),
         "b": r["y"] + r["h"] - (b["y"] + b["h"]),
     }
+    if (
+        shape_el["shape"] == "round"
+    ):  # roundRect の文字の領域は、角の半径 × 0.29289 だけ内側に縮む。その分を余白から引く
+        r_px = min(shape_el.get("radius_px") or 0, min(r["w"], r["h"]) / 2)
+        insets = {k: v - r_px * ROUND_TEXT_INSET for k, v in insets.items()}
     if min(insets.values()) < 0:
         return None
     insets["r"] = max(0, insets["r"] - 2)  # 折り返しの誤差（add_textbox の +2px と同じ向き）

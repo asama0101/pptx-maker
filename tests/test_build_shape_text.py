@@ -126,3 +126,28 @@ def test_add_shape_は文字を図形の文字枠に入れる():
     assert tf.margin_left == emu(20)
     assert tf.margin_top == emu(20)
     assert tf.vertical_anchor == MSO_ANCHOR.MIDDLE
+
+
+def test_線が四角の端に食い込むだけなら組にする_文字に掛かる線は組にしない():
+    line = {"kind": "line", "rect": {"x": 100, "y": 90, "w": 3, "h": 20}}  # 四角（0〜400 × 0〜100）の下の端に食い込む
+    assert build.pair_shape_text([_shape(0, 0, 400, 100), _text(20, 10, 360, 70), line]) == {0: 1}
+    on_text = {"kind": "line", "rect": {"x": 100, "y": 40, "w": 3, "h": 20}}  # 文字の上を通る
+    assert build.pair_shape_text([_shape(0, 0, 400, 100), _text(20, 10, 360, 70), on_text]) == {}
+
+
+def test_文字が四角より前にある組は組にしない():
+    assert build.pair_shape_text([_text(20, 10, 360, 80), _shape(0, 0, 400, 100)]) == {}
+
+
+def test_角丸の四角は_文字の領域の縮み分だけ余白から引く():
+    sh = _shape(0, 0, 400, 100, shape="round", radius_px=20)  # il = 20 × 0.29289 ≈ 5.86
+    tx = _text(30, 10, 340, 80, lbox={"x": 30, "y": 10, "w": 340, "h": 80})
+    insets, _, _ = build.shape_text_insets(sh, tx)
+    assert insets["l"] == pytest.approx(30 - 20 * 0.29289)
+    assert insets["t"] == pytest.approx(10 - 20 * 0.29289)
+
+
+def test_角丸で_引くと負になる余白は_None():
+    sh = _shape(0, 0, 400, 100, shape="round", radius_px=40)  # il ≈ 11.7。左の余白 8 では足りない
+    tx = _text(8, 10, 380, 80, lbox={"x": 8, "y": 30, "w": 380, "h": 40})
+    assert build.shape_text_insets(sh, tx) is None
