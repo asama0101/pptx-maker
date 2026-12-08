@@ -20,6 +20,7 @@ SHAPES = {
     "ellipse": MSO_SHAPE.OVAL,
     "triangle": MSO_SHAPE.ISOSCELES_TRIANGLE,
 }
+ROUND_TEXT_INSET = 0.29289  # OOXML の roundRect の文字の領域の縮み（角の半径に対する比）
 VALIGN = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
 PICTURE_NAME = "pp-picture"  # 絵（pp-picture）として貼った画像の名前。check.check_pptx が大きな画像の検査から除く
 
@@ -112,7 +113,85 @@ def _set_dash(line_fmt, dash):
         ln.insert(0, d)
 
 
-def add_shape(slide, el):
+def _inside(outer, inner, tol=2):
+    return (
+        outer["x"] - tol <= inner["x"]
+        and outer["y"] - tol <= inner["y"]
+        and outer["x"] + outer["w"] + tol >= inner["x"] + inner["w"]
+        and outer["y"] + outer["h"] + tol >= inner["y"] + inner["h"]
+    )
+
+
+def _crosses(a, b):
+    return min(a["x"] + a["w"], b["x"] + b["w"]) > max(a["x"], b["x"]) and min(a["y"] + a["h"], b["y"] + b["h"]) > max(
+        a["y"], b["y"]
+    )
+
+
+def _mergeable_text(el):
+    return (
+        el["kind"] == "text"
+        and not (el.get("ph") or el.get("role") == "title" or el.get("overlap") or el.get("chrome"))
+        and not el.get("overflow")
+        and bool(el["paras"])
+    )
+
+
+def pair_shape_text(elements, skip=frozenset()):
+    """四角（rect・round）の中の文字が 1 つだけで、ほかの要素が四角に重ならない組を返す。
+
+    戻り値は {四角の添字: 文字の添字}。skip の添字（題・副題として使った要素）は、組にも重なりの判定にも使わない。"""
+    pairs = {}
+    for i, sh in enumerate(elements):
+        if i in skip or sh["kind"] != "shape" or sh["shape"] not in ("rect", "round") or sh.get("overlap"):
+            continue
+        inside = [
+            j
+            for j, t in enumerate(elements)
+            if j != i and j not in skip and _mergeable_text(t) and _inside(sh["rect"], t["rect"])
+        ]
+        if len(inside) != 1 or inside[0] in pairs.values() or inside[0] < i:  # 文字が四角より後ろ（前面）にあるときだけ
+            continue
+        text = elements[inside[0]]
+        blocked = False
+        for k, e in enumerate(elements):
+            if k in (i, inside[0]) or k in skip:
+                continue
+            # 連結線が四角の端に触れるだけなら、文字の上を通らない限りまとめられる。ほかの要素は四角に重なれば止める
+            area = text["box"] if e["kind"] == "line" else sh["rect"]
+            if _crosses(area, e.get("box") if e["kind"] == "text" else e["rect"]):
+                blocked = True
+                break
+        if not blocked:
+            pairs[i] = inside[0]
+    return pairs
+
+
+def shape_text_insets(shape_el, text_el):
+    """四角の端から文字の位置までの余白（px、l・t・r・b）、縦の寄せ、1 行かを返す。
+
+    余白が負（文字が四角の外へ出る）なら None。"""
+    b, anchor, single = text_frame_spec(text_el)
+    r = shape_el["rect"]
+    insets = {
+        "l": b["x"] - r["x"],
+        "t": b["y"] - r["y"],
+        "r": r["x"] + r["w"] - (b["x"] + b["w"]),
+        "b": r["y"] + r["h"] - (b["y"] + b["h"]),
+    }
+    if (
+        shape_el["shape"] == "round"
+    ):  # roundRect の文字の領域は、角の半径 × 0.29289 だけ内側に縮む。その分を余白から引く
+        r_px = min(shape_el.get("radius_px") or 0, min(r["w"], r["h"]) / 2)
+        insets = {k: v - r_px * ROUND_TEXT_INSET for k, v in insets.items()}
+    if min(insets.values()) < 0:
+        return None
+    insets["r"] = max(0, insets["r"] - 2)  # 折り返しの誤差（add_textbox の +2px と同じ向き）
+    return insets, anchor, single
+
+
+def add_shape(slide, el, text_el=None):
+    """図形を置く。text_el があれば、その文字を図形の文字枠に入れる（shape_text_insets が None でない組だけ）。"""
     r = el["rect"]
     shp = slide.shapes.add_shape(SHAPES[el["shape"]], emu(r["x"]), emu(r["y"]), emu(r["w"]), emu(r["h"]))
     if el["shape"] == "round" and el["radius_px"] and min(r["w"], r["h"]) > 0:
@@ -134,6 +213,12 @@ def add_shape(slide, el):
     shp.shadow.inherit = False
     for ref in shp._element.xpath(".//a:effectRef"):  # LibreOffice は effectLst を無視してテーマの影を出す
         ref.set("idx", "0")
+    if text_el is not None:
+        insets, anchor, single = shape_text_insets(el, text_el)
+        tf = shp.text_frame
+        fill_text_frame(tf, text_el["paras"], anchor, single)  # 余白を 0 にするので、そのあとで上書きする
+        tf.margin_left, tf.margin_top = emu(insets["l"]), emu(insets["t"])
+        tf.margin_right, tf.margin_bottom = emu(insets["r"]), emu(insets["b"])
 
 
 def add_line(slide, el):
@@ -291,7 +376,16 @@ def _build_slide(prs, s, info, palette, base_dir, footer, work_name, chart_scale
         if not keep:
             ph._element.getparent().remove(ph._element)
     clone_footer_placeholders(slide, layout, footer)
+    skip = frozenset(i for i, e in enumerate(elements) if "_done" in e)
+    pairs = {
+        i: j
+        for i, j in pair_shape_text(elements, skip).items()
+        if shape_text_insets(elements[i], elements[j]) is not None
+    }
+    merged = set(pairs.values())
     for i, el in enumerate(elements):
+        if i in merged:
+            continue
         ph = el.pop("_done", None)
         if ph is not None:
             if i > 0:  # 前に他の要素がある題・副題は、HTML の重なり順どおり最前面側へ移す
@@ -301,7 +395,7 @@ def _build_slide(prs, s, info, palette, base_dir, footer, work_name, chart_scale
         if k == "text":
             add_textbox(slide, el)
         elif k == "shape":
-            add_shape(slide, el)
+            add_shape(slide, el, elements[pairs[i]] if i in pairs else None)
         elif k == "line":
             add_line(slide, el)
         elif k == "image":
