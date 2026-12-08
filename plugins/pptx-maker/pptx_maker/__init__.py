@@ -1,3 +1,3 @@
 """pptx-maker: 承認済み HTML から、テンプレートを土台に PPTX を作る。"""
 
-__version__ = "0.8.0"  # .claude-plugin/plugin.json の version と同じ（tests/test_version.py が照合する）
+__version__ = "0.9.0"  # .claude-plugin/plugin.json の version と同じ（tests/test_version.py が照合する）
