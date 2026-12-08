@@ -112,6 +112,55 @@ def _set_dash(line_fmt, dash):
         ln.insert(0, d)
 
 
+def _inside(outer, inner, tol=2):
+    return (
+        outer["x"] - tol <= inner["x"]
+        and outer["y"] - tol <= inner["y"]
+        and outer["x"] + outer["w"] + tol >= inner["x"] + inner["w"]
+        and outer["y"] + outer["h"] + tol >= inner["y"] + inner["h"]
+    )
+
+
+def _crosses(a, b):
+    return min(a["x"] + a["w"], b["x"] + b["w"]) > max(a["x"], b["x"]) and min(a["y"] + a["h"], b["y"] + b["h"]) > max(
+        a["y"], b["y"]
+    )
+
+
+def _mergeable_text(el):
+    return (
+        el["kind"] == "text"
+        and not (el.get("ph") or el.get("role") == "title" or el.get("overlap") or el.get("chrome"))
+        and not el.get("overflow")
+        and bool(el["paras"])
+    )
+
+
+def pair_shape_text(elements, skip=frozenset()):
+    """四角（rect・round）の中の文字が 1 つだけで、ほかの要素が四角に重ならない組を返す。
+
+    戻り値は {四角の添字: 文字の添字}。skip の添字（題・副題として使った要素）は、組にも重なりの判定にも使わない。"""
+    pairs = {}
+    for i, sh in enumerate(elements):
+        if i in skip or sh["kind"] != "shape" or sh["shape"] not in ("rect", "round") or sh.get("overlap"):
+            continue
+        inside = [
+            j
+            for j, t in enumerate(elements)
+            if j != i and j not in skip and _mergeable_text(t) and _inside(sh["rect"], t["rect"])
+        ]
+        if len(inside) != 1 or inside[0] in pairs.values():
+            continue
+        others = (
+            e.get("box") if e["kind"] == "text" else e["rect"]
+            for k, e in enumerate(elements)
+            if k not in (i, inside[0]) and k not in skip
+        )
+        if not any(_crosses(sh["rect"], r) for r in others):
+            pairs[i] = inside[0]
+    return pairs
+
+
 def add_shape(slide, el):
     r = el["rect"]
     shp = slide.shapes.add_shape(SHAPES[el["shape"]], emu(r["x"]), emu(r["y"]), emu(r["w"]), emu(r["h"]))
