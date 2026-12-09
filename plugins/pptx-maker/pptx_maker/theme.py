@@ -82,7 +82,7 @@ def _readable(color: str) -> str:
 
 
 DEFAULT_DEPTH = 12  # パネル地（bg_soft）の濃さ。白を (100 - 濃さ)% 混ぜる
-DEPTH_RANGE = (4, 30)
+DEPTH_RANGE = (4, 50)
 
 
 def derive(base: str, emphasis: str | None = None, depth: int = DEFAULT_DEPTH) -> Palette:

@@ -232,11 +232,11 @@ def test_パネルの濃さのスライダーで色が変わり_渡すJSONに濃
     page.evaluate("var r=document.getElementById('rv-depth'); r.value=r.max; r.dispatchEvent(new Event('input'))")
     assert _var(page, "bg-soft") != before
     shared = _share(page)
-    assert shared["color"]["depth"] == 30
+    assert shared["color"]["depth"] == 50
     assert shared["check"] == choices.checksum(shared["pages"])
     page.reload()
     page.wait_for_function("document.querySelectorAll('.rvh').length === 9")
-    assert page.evaluate("document.getElementById('rv-depth').value") == "30"  # 再読み込みで残る
+    assert page.evaluate("document.getElementById('rv-depth').value") == "50"  # 再読み込みで残る
     page.evaluate("var r=document.getElementById('rv-depth'); r.value=12; r.dispatchEvent(new Event('input'))")
     assert "color" not in _share(page)  # 設計図の濃さに戻すと、渡す JSON から消える
     assert page.errors == []

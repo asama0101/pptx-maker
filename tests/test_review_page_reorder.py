@@ -262,3 +262,22 @@ def test_下書きの_del_が_true_でなければ捨てる(page):
     page.reload()
     page.wait_for_function("document.querySelectorAll('.rvh').length === 15")
     assert "slides" not in share(page)
+
+
+def _nav_rows(pg):
+    """一覧の各行の題の幅と、状態の文字（em）の高さ。縦書きに潰れると、幅が狭く高さが大きくなる。"""
+    return pg.evaluate(
+        """[...document.querySelectorAll('.rv-sl-row')].map(r => {
+            const a = r.querySelector('a'), em = a.querySelector('em');
+            return {nn: r.dataset.nn, w: a.getBoundingClientRect().width, emH: em.getBoundingClientRect().height};
+        })"""
+    )
+
+
+def test_一覧の題は操作ボタンに潰されず_並べ替えのあとも横書きで読める(page):
+    for when in ("前", "後"):
+        for r in _nav_rows(page):
+            assert r["w"] >= 150, (when, r)  # ボタンが同じ行に並ぶと、題が幅 0 近くまで潰れる
+            assert r["emH"] <= 24, (when, r)  # 「未承認」が 1 文字ずつ縦に並ばない
+        page.locator(".rv-sl-row[data-nn='02'] .rv-sl-down").click()
+    assert page.errors == []
