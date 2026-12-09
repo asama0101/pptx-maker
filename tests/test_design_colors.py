@@ -42,3 +42,31 @@ def test_エラーに値の出どころが出る(tmp_path):
         design_colors.load(_work(tmp_path, "- 強調色: red\n"), {})
     with pytest.raises(ValueError, match="template.json"):
         design_colors.load(_work(tmp_path, "# 設計図\n"), {"color": "navy"})
+
+
+def test_パネルの濃さを設計図から読む(tmp_path):
+    work = _work(tmp_path, "- 基調色: #1F5C99\n- パネルの濃さ: 20\n")
+    assert design_colors.read_depth(work) == 20
+    assert (
+        design_colors.load(work, {}).bg_soft != design_colors.load(_work(tmp_path, "- 基調色: #1F5C99\n"), {}).bg_soft
+    )
+
+
+def test_パネルの濃さは濃いほどパネル地が暗い(tmp_path):
+    light = design_colors.load(_work(tmp_path, "- 基調色: #1F5C99\n- パネルの濃さ: 6\n"), {}).bg_soft
+    deep = design_colors.load(_work(tmp_path, "- 基調色: #1F5C99\n- パネルの濃さ: 26\n"), {}).bg_soft
+    assert sum(int(deep[i : i + 2], 16) for i in (1, 3, 5)) < sum(int(light[i : i + 2], 16) for i in (1, 3, 5))
+
+
+@pytest.mark.parametrize("bad", ["0", "31", "abc", "-5"])
+def test_パネルの濃さが範囲外なら止める(tmp_path, bad):
+    with pytest.raises(ValueError, match="パネルの濃さ"):
+        design_colors.load(_work(tmp_path, f"- パネルの濃さ: {bad}\n"), {})
+
+
+def test_set_colorsはパネルの濃さを書き換える(tmp_path):
+    work = _work(tmp_path, "- 基調色: #1F5C99\n- パネルの濃さ: 12\n")
+    design_colors.set_colors(work, "#1F5C99", ["#B85A0B"], 20)
+    assert design_colors.read_depth(work) == 20
+    design_colors.set_colors(work, "#1F5C99", ["#B85A0B"])  # depth を渡さなければ触らない
+    assert design_colors.read_depth(work) == 20

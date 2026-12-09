@@ -27,6 +27,27 @@ def _read_design(work: Path) -> tuple[str | None, list[str]]:
     return accent, emphasis
 
 
+_DEPTH_LINE = re.compile(r"^\s*(?:-\s+)?パネルの濃さ\s*[:：]\s*(.+?)\s*$", re.MULTILINE)
+
+
+def check_depth(value: object) -> int:
+    """パネルの濃さ（整数）。範囲外・整数でなければ ValueError。"""
+    lo, hi = theme.DEPTH_RANGE
+    if isinstance(value, bool) or not isinstance(value, (int, str)) or not str(value).strip().isdigit():
+        raise ValueError(f"パネルの濃さは {lo}〜{hi} の整数にしてください: {value}")
+    n = int(str(value).strip())
+    if not lo <= n <= hi:
+        raise ValueError(f"パネルの濃さは {lo}〜{hi} の整数にしてください: {value}")
+    return n
+
+
+def read_depth(work: Path) -> int:
+    """設計図の `パネルの濃さ:`（なければ既定）。"""
+    path = Path(work) / "design.md"
+    m = _DEPTH_LINE.search(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return check_depth(m.group(1)) if m else theme.DEFAULT_DEPTH
+
+
 def load(work: Path, cfg: dict, template_accents: tuple[str, ...] = ()) -> theme.Palette:
     """設計図 → cfg の color（旧形式）→ テンプレートの accent1・accent2 → 既定の順で色を決める。"""
     accent, emphasis = _read_design(work)
@@ -39,7 +60,7 @@ def load(work: Path, cfg: dict, template_accents: tuple[str, ...] = ()) -> theme
                 emphasis = [_hex(template_accents[1])]
         else:
             accent = DEFAULT_ACCENT
-    p = theme.derive(accent, emphasis[0] if emphasis else None)
+    p = theme.derive(accent, emphasis[0] if emphasis else None, read_depth(work))
     return dataclasses.replace(p, emphasis_extra=tuple(theme._readable(c) for c in emphasis[1:]))
 
 
@@ -50,12 +71,15 @@ def load_for(work: Path, cfg: dict) -> theme.Palette:
     return load(Path(work), cfg, template.accent_colors(Path(work) / cfg["template"]))
 
 
-def set_colors(work: Path, accent: str, emphasis: list[str]) -> None:
-    """設計図の `基調色:`・`強調色:` の行を書き換える（なければ足す。ほかの行は触らない。設計図がなければ作る）。"""
+def set_colors(work: Path, accent: str, emphasis: list[str], depth: int | None = None) -> None:
+    """設計図の `基調色:`・`強調色:`（渡されたときは `パネルの濃さ:` も）の行を書き換える。
+    なければ足す。ほかの行は触らない。設計図がなければ作る。"""
     new = {
         "基調色": _hex(accent, "基調色"),
         "強調色": ", ".join(_hex(c, "強調色") for c in emphasis[:2]),
     }
+    if depth is not None:
+        new["パネルの濃さ"] = str(check_depth(depth))
     path = Path(work) / "design.md"
     text = path.read_text(encoding="utf-8") if path.is_file() else "# 設計図\n"
     for key, val in new.items():

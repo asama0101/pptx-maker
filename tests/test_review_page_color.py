@@ -223,3 +223,20 @@ def test_color_panel_stays_visible_while_scrolling(page):
     top = page.evaluate("document.getElementById('rv-color-panel').getBoundingClientRect().top")
     assert page.is_visible("#rv-color-panel")
     assert 0 <= top < 200  # スクロールしても、上部（固定のヘッダー）に残る
+
+
+@pytest.mark.slow
+def test_パネルの濃さのスライダーで色が変わり_渡すJSONに濃さが入る(page):
+    before = _var(page, "bg-soft")
+    assert "color" not in _share(page)
+    page.evaluate("var r=document.getElementById('rv-depth'); r.value=r.max; r.dispatchEvent(new Event('input'))")
+    assert _var(page, "bg-soft") != before
+    shared = _share(page)
+    assert shared["color"]["depth"] == 30
+    assert shared["check"] == choices.checksum(shared["pages"])
+    page.reload()
+    page.wait_for_function("document.querySelectorAll('.rvh').length === 9")
+    assert page.evaluate("document.getElementById('rv-depth').value") == "30"  # 再読み込みで残る
+    page.evaluate("var r=document.getElementById('rv-depth'); r.value=12; r.dispatchEvent(new Event('input'))")
+    assert "color" not in _share(page)  # 設計図の濃さに戻すと、渡す JSON から消える
+    assert page.errors == []

@@ -1,7 +1,7 @@
 """配色セット（基調色 1 + 強調色 1〜2）。案の選択ページ（review.html）で、目で見て選べる。
 
 選んだセットは、「Claude に渡す」の JSON の `color` として渡り、`choices-import` が設計図の
-`基調色:`・`強調色:` に書く（検査と theme.css は、書かれた色から theme.derive で作る）。
+`基調色:`・`強調色:`（と、`パネルの濃さ:`）に書く（検査と theme.css は、書かれた色から theme.derive で作る）。
 """
 
 from pathlib import Path
@@ -21,9 +21,15 @@ SETS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
 )
 
 
-def derived(accent: str, emphasis: tuple[str, ...]) -> theme.Palette:
+def derived(accent: str, emphasis: tuple[str, ...], depth: int = theme.DEFAULT_DEPTH) -> theme.Palette:
     """検査と同じ作り方（白地で 4.5:1 になるよう暗くした色）。ページの色はこの色で描く。"""
-    return theme.derive(accent, emphasis[0] if emphasis else None)
+    return theme.derive(accent, emphasis[0] if emphasis else None, depth)
+
+
+def _by_depth(accent: str, emphasis: tuple[str, ...]) -> dict[str, dict[str, str]]:
+    """パネルの濃さごとの CSS 変数（濃さを変えると、基調色が暗くなる色もあるので、変数をすべて持つ）。"""
+    lo, hi = theme.DEPTH_RANGE
+    return {str(d): theme.css_vars(derived(accent, emphasis, d)) for d in range(lo, hi + 1)}
 
 
 def review_data(work: Path) -> dict:
@@ -36,6 +42,7 @@ def review_data(work: Path) -> dict:
             "accent": accent,
             "emphasis": emph[0],
             "vars": theme.css_vars(derived(accent, emph)),
+            "depths": _by_depth(accent, emph),
         }
         for name, accent, emph, note in SETS
     ]
@@ -54,7 +61,16 @@ def review_data(work: Path) -> dict:
         ),
         None,
     )
+    depth = design_colors.read_depth(Path(work))
     return {
         "sets": sets,
-        "current": {"name": name, "accent": accent, "emphasis": emphasis, "vars": theme.css_vars(palette)},
+        "depth": {"min": theme.DEPTH_RANGE[0], "max": theme.DEPTH_RANGE[1], "default": theme.DEFAULT_DEPTH},
+        "current": {
+            "name": name,
+            "accent": accent,
+            "emphasis": emphasis,
+            "vars": theme.css_vars(palette),
+            "depth": depth,
+            "depths": _by_depth(accent, (emphasis,)),
+        },
     }

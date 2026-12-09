@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import candidates, fragedit, paths
+from . import candidates, design_colors, fragedit, paths
 
 
 def load(base: Path) -> dict[str, dict]:
@@ -211,7 +211,8 @@ def _copied_json(text: str) -> object:
 
 def color_of(text: str) -> dict | None:
     """コピーされた JSON の `color`（案の選択ページで配色セットを変えたとき）。なければ None。
-    `{"name", "accent", "emphasis"}`（色は #RRGGBB）。不正なら ValueError（選択を書く前に確かめる）。"""
+    `{"name", "accent", "emphasis"[, "depth"]}`（色は #RRGGBB。depth はパネルの濃さ）。
+    不正なら ValueError（選択を書く前に確かめる）。"""
     data = _copied_json(text)
     color = data.get("color") if isinstance(data, dict) else None
     if color is None:
@@ -225,6 +226,7 @@ def color_of(text: str) -> dict | None:
         "name": str(color.get("name") or ""),
         "accent": color["accent"].upper(),
         "emphasis": color["emphasis"].upper(),
+        **({"depth": design_colors.check_depth(color["depth"])} if "depth" in color else {}),
     }
 
 
