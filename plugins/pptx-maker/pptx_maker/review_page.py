@@ -143,6 +143,8 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 .rv-rubric { white-space:pre-wrap; margin:2px 0; }
 .rv-color { flex-basis:100%; display:flex; align-items:center; gap:10px; min-width:0; }
 .rv-color-label { font-size:13px; font-weight:700; white-space:nowrap; }
+.rv-depth { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.rv-depth input { width:140px; }
 .rv-color-row { display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; padding:3px 3px 5px; min-width:0; }
 .rv-cs { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--rv-line); background:var(--rv-surface); color:var(--rv-fg); border-radius:18px; padding:4px 12px 4px 8px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
 .rv-cs[aria-pressed="true"] { border-color:var(--rv-acc); box-shadow:0 0 0 2px var(--rv-acc); font-weight:700; }
@@ -837,10 +839,12 @@ if (RV) {
 flush();  // 枠をすべて文書に入れてから、中身を入れてグラフを描く
 // --- 配色セット: 選ぶとページの CSS 変数を差し替えて、全ページの案の色を変える。選んだ色は「Claude に渡す」の color で渡す ---
 var CD = JSON.parse(document.getElementById("rv-color").textContent);
-var CKEY = KEY + ":color", COLOR = CD.current, CBTNS = [];
+var CKEY = KEY + ":color", COLOR = CD.current, CBTNS = [], DEPTH = CD.current.depth;
 function sameColor(a, b) { return a.accent.toUpperCase() === b.accent.toUpperCase() && a.emphasis.toUpperCase() === b.emphasis.toUpperCase(); }
+function varsOf(c) { return (c.depths && c.depths[String(DEPTH)]) || c.vars; }
 function applyColor(c) {
-  Object.keys(c.vars).forEach(function (k) { document.documentElement.style.setProperty("--" + k, c.vars[k]); });
+  var v = varsOf(c);
+  Object.keys(v).forEach(function (k) { document.documentElement.style.setProperty("--" + k, v[k]); });
   SHADOWS.forEach(function (sh) {
     sh.querySelectorAll(".pp-chart").forEach(drawChart);
     if (window.__arrows) window.__arrows(sh);
@@ -848,7 +852,7 @@ function applyColor(c) {
 }
 function colorList() {
   var l = CD.sets.slice();
-  if (!CD.current.name) l.unshift({name: "今の色", note: "設計図・テンプレートの色", accent: CD.current.accent, emphasis: CD.current.emphasis, vars: CD.current.vars});
+  if (!CD.current.name) l.unshift({name: "今の色", note: "設計図・テンプレートの色", accent: CD.current.accent, emphasis: CD.current.emphasis, vars: CD.current.vars, depths: CD.current.depths});
   return l;
 }
 function paintColorButtons() { CBTNS.forEach(function (b) { b[0].setAttribute("aria-pressed", String(sameColor(b[1], COLOR))); }); }
@@ -856,7 +860,10 @@ function chooseColor(c) {
   COLOR = c;
   applyColor(c);
   paintColorButtons();
-  try { localStorage.setItem(CKEY, JSON.stringify({accent: c.accent, emphasis: c.emphasis})); } catch (e) {}
+  saveColor();
+}
+function saveColor() {
+  try { localStorage.setItem(CKEY, JSON.stringify({accent: COLOR.accent, emphasis: COLOR.emphasis, depth: DEPTH})); } catch (e) {}
 }
 (function () {
   var box = $("rv-color-panel"), row = h("div", {class: "rv-color-row", role: "group", "aria-label": "配色セット"});
@@ -870,14 +877,22 @@ function chooseColor(c) {
     row.appendChild(b);
   });
   box.appendChild(row);
+  var dm = CD.depth, dv = h("span", {class: "rv-depth-val"});
+  var dr = h("input", {type: "range", id: "rv-depth", min: String(dm.min), max: String(dm.max), step: "1", "aria-label": "パネルの濃さ"});
+  var dl = h("label", {class: "rv-depth", title: "ヘッドメッセージの帯・パネルの地の濃さ。右ほど濃くなります。濃くすると、基調色が自動で暗くなる色があります"}, [h("span", {class: "rv-color-label", text: "パネルの濃さ"}), dr, dv]);
+  function paintDepth() { dr.value = String(DEPTH); dv.textContent = String(DEPTH) + (DEPTH === dm.default ? "（標準）" : ""); }
+  dr.addEventListener("input", function () { DEPTH = Number(dr.value); paintDepth(); applyColor(COLOR); saveColor(); });
+  box.appendChild(dl);
   try {
     var sc = JSON.parse(localStorage.getItem(CKEY) || "null");
     var hit = sc && colorList().filter(function (c) { return sameColor(c, sc); })[0];
     if (hit) COLOR = hit;
+    if (sc && Number.isInteger(sc.depth) && sc.depth >= dm.min && sc.depth <= dm.max) DEPTH = sc.depth;
   } catch (e) {}
+  paintDepth();
   paintColorButtons();
 })();
-if (!sameColor(COLOR, CD.current)) applyColor(COLOR);  // 前回選んだ色（グラフは flush のあとに描き直す）
+if (!sameColor(COLOR, CD.current) || DEPTH !== CD.current.depth) applyColor(COLOR);  // 前回選んだ色（グラフは flush のあとに描き直す）
 refresh();
 function pick(nn, k) {
   var s = S[nn];
@@ -915,7 +930,10 @@ function payload() {
     out.slides = slidesOps();
     out.check = fnv(JSON.stringify({pages: pages, slides: out.slides}));
   }
-  if (!sameColor(COLOR, CD.current)) out.color = {name: COLOR.name, accent: COLOR.accent, emphasis: COLOR.emphasis};  // 設計図の色と違うときだけ
+  if (!sameColor(COLOR, CD.current) || DEPTH !== CD.current.depth) {  // 設計図の色・濃さと違うときだけ
+    out.color = {name: COLOR.name, accent: COLOR.accent, emphasis: COLOR.emphasis};
+    if (DEPTH !== CD.current.depth) out.color.depth = DEPTH;
+  }
   if (OUT.value.trim() !== OUT.base) out.outdir = OUT.value.trim();  // 今の保存先と違うときだけ
   return JSON.stringify(out);
 }

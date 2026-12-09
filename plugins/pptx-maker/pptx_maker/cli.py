@@ -433,7 +433,7 @@ def cmd_choices_import(args) -> int:
         # 配色と保存先を、選択より先に書く。失敗しても選択は残らず、同じ JSON を貼り直せる（選択が先だと指紋が変わる）
         def before_write() -> None:
             if color:
-                design_colors.set_colors(work, color["accent"], [color["emphasis"]])
+                design_colors.set_colors(work, color["accent"], [color["emphasis"]], color.get("depth"))
             if outdir:
                 paths.write_cfg(work, {**paths.read_cfg(work), "out_dir": outdir})
 

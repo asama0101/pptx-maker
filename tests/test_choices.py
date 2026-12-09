@@ -263,3 +263,11 @@ def test_resolve_does_not_keep_checks(tmp_path):
     _put(tmp_path, "01.json", {"comment": "直す", "pick": "R2", "status": "approved", "checks": CHECKS})
     assert choices.resolve(tmp_path, ["01"]) == ["01"]
     assert "checks" not in json.loads((tmp_path / "choices" / "01.json").read_text(encoding="utf-8"))
+
+
+def test_color_ofはパネルの濃さを受け取る():
+    base = '{"accent": "#1F5C99", "emphasis": "#B85A0B"'
+    text = 'pptx-maker-review {"pptx-maker-review": 1, "color": ' + base + ', "depth": 20}}'
+    assert choices.color_of(text)["depth"] == 20
+    with pytest.raises(ValueError, match="パネルの濃さ"):
+        choices.color_of(text.replace('"depth": 20', '"depth": 99'))

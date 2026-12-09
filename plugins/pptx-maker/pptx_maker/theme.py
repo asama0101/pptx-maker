@@ -81,10 +81,16 @@ def _readable(color: str) -> str:
     return color
 
 
-def derive(base: str, emphasis: str | None = None) -> Palette:
+DEFAULT_DEPTH = 12  # パネル地（bg_soft）の濃さ。白を (100 - 濃さ)% 混ぜる
+DEPTH_RANGE = (4, 30)
+
+
+def derive(base: str, emphasis: str | None = None, depth: int = DEFAULT_DEPTH) -> Palette:
     accent = base.upper()
-    # 基調色の文字は白地とパネル地（bg_soft）の両方で読めること
-    while contrast(accent, "#FFFFFF") < 4.5 or contrast(accent, "#EEF3F6") < 4.5:
+    white = (100 - depth) / 100
+    # 基調色の文字は白地とパネル地（bg_soft）の両方で読めること。
+    # パネル地は基調色の淡色（白を 100 - 濃さ % 混ぜる）。基調色を濃くするとパネル地も変わるので、毎回作り直す
+    while contrast(accent, "#FFFFFF") < 4.5 or contrast(accent, tint(accent, white)) < 4.5:
         accent = mix(accent, "#000000", 0.1)
     if emphasis is not None:
         emphasis = _readable(emphasis)
@@ -111,7 +117,7 @@ def derive(base: str, emphasis: str | None = None) -> Palette:
         text="#1A1A1A",
         text_sub="#595959",
         line="#D9DEE3",
-        bg_soft="#EEF3F6",
+        bg_soft=tint(accent, white),
     )
 
 
