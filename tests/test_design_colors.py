@@ -58,7 +58,7 @@ def test_パネルの濃さは濃いほどパネル地が暗い(tmp_path):
     assert sum(int(deep[i : i + 2], 16) for i in (1, 3, 5)) < sum(int(light[i : i + 2], 16) for i in (1, 3, 5))
 
 
-@pytest.mark.parametrize("bad", ["0", "31", "abc", "-5"])
+@pytest.mark.parametrize("bad", ["0", "51", "abc", "-5"])
 def test_パネルの濃さが範囲外なら止める(tmp_path, bad):
     with pytest.raises(ValueError, match="パネルの濃さ"):
         design_colors.load(_work(tmp_path, f"- パネルの濃さ: {bad}\n"), {})

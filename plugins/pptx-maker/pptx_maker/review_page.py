@@ -59,11 +59,12 @@ button { font:inherit; color:inherit; cursor:pointer; }
 .rvintro { padding-top:12px; font-size:14px; color:var(--rv-mut); }
 .rvintro p { margin:0 0 4px; }
 .rvA { display:grid; grid-template-columns:200px minmax(0,1fr); gap:28px; align-items:start; padding-top:14px; }
-.rvA nav { position:sticky; top:calc(var(--rvh, 64px) + 8px); display:grid; gap:2px; }
+.rvA nav { position:sticky; top:calc(var(--rvh, 64px) + 8px); display:grid; gap:2px; max-height:calc(100vh - var(--rvh, 64px) - 16px); overflow-y:auto; align-content:start; }
 .rvA nav a { display:grid; grid-template-columns:14px 28px 1fr; gap:6px; align-items:center; padding:7px 10px; border-radius:6px; color:inherit; text-decoration:none; }
 .rvA nav a:hover { background:var(--rv-soft); }
 .rv-sl-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
-.rv-sl-row > a { flex:1 1 0; min-width:0; }
+.rv-sl-row > a { flex:1 1 100%; min-width:0; order:-1; }  /* 題は 1 行目いっぱい。操作ボタンは 2 行目（幅 200px で題が潰れないように） */
+.rv-sl-row { padding-bottom:4px; }
 .rv-sl-row .rv-sl-btn { font:inherit; font-size:12px; padding:1px 6px; border:1px solid var(--rv-line); border-radius:4px; background:var(--rv-bg); color:inherit; cursor:pointer; }
 .rv-sl-row .rv-sl-btn:disabled { opacity:.35; cursor:default; }
 .rv-sl-handle { cursor:grab; color:var(--rv-mut); user-select:none; padding:0 2px; }
@@ -141,9 +142,9 @@ details.rv-prules table.rv-t td:nth-child(-n+4) { white-space:nowrap; }  /* ル�
 .rv-st-done { color:var(--rv-ok); } .rv-st-undone { color:var(--rv-warn); } .rv-st-pending { color:var(--rv-mut); }
 .rv-apnote { font-size:13px; color:var(--rv-mut); margin:2px 0; }
 .rv-rubric { white-space:pre-wrap; margin:2px 0; }
-.rv-color { flex-basis:100%; display:flex; align-items:center; gap:10px; min-width:0; }
+.rv-color { flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0; }
 .rv-color-label { font-size:13px; font-weight:700; white-space:nowrap; }
-.rv-depth { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.rv-depth { flex-basis:100%; display:flex; align-items:center; gap:8px; white-space:nowrap; }
 .rv-depth input { width:140px; }
 .rv-color-row { display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; padding:3px 3px 5px; min-width:0; }
 .rv-cs { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--rv-line); background:var(--rv-surface); color:var(--rv-fg); border-radius:18px; padding:4px 12px 4px 8px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
